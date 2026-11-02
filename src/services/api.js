@@ -1,71 +1,234 @@
 /**
  * InternBridge API Client
  * Centralized fetch wrapper communicating with Express backend via /api
+ * with secure HttpOnly cookie credentials and automatic access-token refresh on expire
  */
 
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 const API_BASE = `${BASE_URL}/api`;
 
-const getAuthHeaders = () => {
-  const token = localStorage.getItem('internbridge_auth_token');
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+let refreshPromise = null;
+let autoRefreshTimer = null;
+
+/**
+ * Decode JWT expiration timestamp (milliseconds) from access token payload
+ * without requiring client-side secrets.
+ */
+export const getTokenExpiration = (token) => {
+  try {
+    if (!token || typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const parsed = JSON.parse(jsonPayload);
+    return parsed.exp ? parsed.exp * 1000 : null;
+  } catch {
+    return null;
+  }
 };
 
-const handleResponse = async (res) => {
+/**
+ * Automatically schedule proactive access token renewal before it expires.
+ * Refreshes 1 minute before expiration so active users never encounter 401s.
+ */
+export const scheduleAutoRefresh = (token) => {
+  if (autoRefreshTimer) {
+    clearTimeout(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+
+  const currentToken = token || localStorage.getItem('internbridge_auth_token');
+  const expMs = getTokenExpiration(currentToken);
+  if (!expMs) return;
+
+  const now = Date.now();
+  const remainingMs = expMs - now;
+
+  // Refresh 60 seconds before token expires; if already within 60s, refresh in 1s
+  const bufferMs = 60 * 1000;
+  const delay = Math.max(1000, remainingMs - bufferMs);
+
+  autoRefreshTimer = setTimeout(async () => {
+    try {
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        scheduleAutoRefresh(newToken);
+      }
+    } catch (err) {
+      console.warn('Background access-token renewal:', err.message);
+    }
+  }, delay);
+};
+
+/**
+ * Cancel scheduled automatic token renewal (e.g. on logout)
+ */
+export const cancelAutoRefresh = () => {
+  if (autoRefreshTimer) {
+    clearTimeout(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+};
+
+/**
+ * Shared in-flight refresh promise to prevent concurrent duplicate refresh requests
+ */
+const refreshAccessToken = async () => {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || (!data.accessToken && !data.token)) {
+          throw new Error(data.message || 'Session expired. Please log in again.');
+        }
+        const newToken = data.accessToken || data.token;
+        localStorage.setItem('internbridge_auth_token', newToken);
+
+        // Schedule next automatic renewal for the new access token
+        scheduleAutoRefresh(newToken);
+        return newToken;
+      } catch (err) {
+        cancelAutoRefresh();
+        localStorage.removeItem('internbridge_auth_token');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('auth:expired', {
+              detail: { message: err.message || 'Session expired. Please sign in again.' },
+            })
+          );
+        }
+        throw err;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+};
+
+/**
+ * Unified request executor with:
+ * - credentials: 'include' (HttpOnly cookies for accessToken & refreshToken)
+ * - Bearer authorization header fallback
+ * - Automatic 401 handling with transparent refresh & retry on token expire
+ */
+export const apiFetch = async (url, options = {}, isRetry = false) => {
+  const token = localStorage.getItem('internbridge_auth_token');
+  const headers = new Headers(options.headers || {});
+
+  // Add Authorization header if available and not explicitly provided
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  // Set Content-Type to JSON if body is present and not FormData
+  if (options.body && typeof options.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const fetchOptions = {
+    ...options,
+    headers,
+    credentials: 'include',
+  };
+
+  const res = await fetch(url, fetchOptions);
+
+  // Check if this is an auth operation where 401 shouldn't trigger an automatic refresh loop
+  const isAuthEndpoint =
+    url.includes('/auth/login') ||
+    url.includes('/auth/register') ||
+    url.includes('/auth/refresh') ||
+    url.includes('/auth/logout');
+
+  // Handle expired/invalid access tokens automatically
+  if (res.status === 401 && !isAuthEndpoint && !isRetry) {
+    try {
+      const newToken = await refreshAccessToken();
+      const retryHeaders = new Headers(options.headers || {});
+      retryHeaders.set('Authorization', `Bearer ${newToken}`);
+      return await apiFetch(url, { ...options, headers: retryHeaders }, true);
+    } catch (refreshErr) {
+      const error = new Error(refreshErr.message || 'Session expired. Please sign in again.');
+      error.status = 401;
+      error.code = 'TOKEN_EXPIRED';
+      throw error;
+    }
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const errorMsg = data.message || `Request failed with status ${res.status}`;
-    throw new Error(errorMsg);
+    const error = new Error(errorMsg);
+    error.status = res.status;
+    error.code = data.code;
+    throw error;
   }
   return data;
 };
 
 export const api = {
-  // Authentication & User Profile
+  // Authentication & Session Management
   auth: {
     login: async (email, password) => {
-      const res = await fetch(`${API_BASE}/auth/login`, {
+      const data = await apiFetch(`${API_BASE}/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-      const data = await handleResponse(res);
-      if (data.token) {
-        localStorage.setItem('internbridge_auth_token', data.token);
+      const token = data.accessToken || data.token;
+      if (token) {
+        localStorage.setItem('internbridge_auth_token', token);
+        scheduleAutoRefresh(token);
       }
       return data;
     },
     register: async (userData) => {
-      const res = await fetch(`${API_BASE}/auth/register`, {
+      const data = await apiFetch(`${API_BASE}/auth/register`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(userData),
       });
-      const data = await handleResponse(res);
-      if (data.token) {
-        localStorage.setItem('internbridge_auth_token', data.token);
+      const token = data.accessToken || data.token;
+      if (token) {
+        localStorage.setItem('internbridge_auth_token', token);
+        scheduleAutoRefresh(token);
       }
       return data;
     },
+    refresh: async () => {
+      return refreshAccessToken();
+    },
     getMe: async () => {
-      const res = await fetch(`${API_BASE}/auth/me`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/auth/me`);
     },
     updateProfile: async (userData) => {
-      const res = await fetch(`${API_BASE}/auth/profile`, {
+      return apiFetch(`${API_BASE}/auth/profile`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
         body: JSON.stringify(userData),
       });
-      return handleResponse(res);
     },
-    logout: () => {
-      localStorage.removeItem('internbridge_auth_token');
+    logout: async () => {
+      cancelAutoRefresh();
+      try {
+        await apiFetch(`${API_BASE}/auth/logout`, {
+          method: 'POST',
+        });
+      } catch (e) {
+        console.warn('Backend logout notification:', e.message);
+      } finally {
+        localStorage.removeItem('internbridge_auth_token');
+      }
     },
   },
 
@@ -74,24 +237,18 @@ export const api = {
     image: async (file) => {
       const formData = new FormData();
       formData.append('image', file);
-      const token = localStorage.getItem('internbridge_auth_token');
-      const res = await fetch(`${API_BASE}/upload`, {
+      return apiFetch(`${API_BASE}/upload`, {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
-      return handleResponse(res);
     },
     avatar: async (file) => {
       const formData = new FormData();
       formData.append('avatar', file);
-      const token = localStorage.getItem('internbridge_auth_token');
-      const res = await fetch(`${API_BASE}/upload/avatar`, {
+      return apiFetch(`${API_BASE}/upload/avatar`, {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
-      return handleResponse(res);
     },
   },
 
@@ -99,107 +256,77 @@ export const api = {
   projects: {
     getAll: async (params = {}) => {
       const query = new URLSearchParams(params).toString();
-      const res = await fetch(`${API_BASE}/projects${query ? `?${query}` : ''}`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/projects${query ? `?${query}` : ''}`);
     },
     getById: async (id) => {
-      const res = await fetch(`${API_BASE}/projects/${id}`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/projects/${id}`);
     },
     create: async (projectData) => {
-      const res = await fetch(`${API_BASE}/projects`, {
+      return apiFetch(`${API_BASE}/projects`, {
         method: 'POST',
-        headers: getAuthHeaders(),
         body: JSON.stringify(projectData),
       });
-      return handleResponse(res);
     },
     updateStatus: async (id, status) => {
-      const res = await fetch(`${API_BASE}/projects/${id}/status`, {
+      return apiFetch(`${API_BASE}/projects/${id}/status`, {
         method: 'PATCH',
-        headers: getAuthHeaders(),
         body: JSON.stringify({ status }),
       });
-      return handleResponse(res);
     },
     getMyListed: async () => {
-      const res = await fetch(`${API_BASE}/projects/my/listed`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/projects/my/listed`);
     },
   },
 
   // Applications
   applications: {
     submit: async (appData) => {
-      const res = await fetch(`${API_BASE}/applications`, {
+      return apiFetch(`${API_BASE}/applications`, {
         method: 'POST',
-        headers: getAuthHeaders(),
         body: JSON.stringify(appData),
       });
-      return handleResponse(res);
     },
     getMy: async () => {
-      const res = await fetch(`${API_BASE}/applications/my`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/applications/my`);
     },
     getProjectApplicants: async (projectId) => {
-      const res = await fetch(`${API_BASE}/applications/project/${projectId}`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/applications/project/${projectId}`);
     },
     updateStatus: async (id, status) => {
-      const res = await fetch(`${API_BASE}/applications/${id}/status`, {
+      return apiFetch(`${API_BASE}/applications/${id}/status`, {
         method: 'PATCH',
-        headers: getAuthHeaders(),
         body: JSON.stringify({ status }),
       });
-      return handleResponse(res);
     },
   },
 
   // Teams & Squads
   teams: {
     getAll: async () => {
-      const res = await fetch(`${API_BASE}/teams`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/teams`);
     },
     getById: async (id) => {
-      const res = await fetch(`${API_BASE}/teams/${id}`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/teams/${id}`);
     },
     create: async (teamData) => {
-      const res = await fetch(`${API_BASE}/teams`, {
+      return apiFetch(`${API_BASE}/teams`, {
         method: 'POST',
-        headers: getAuthHeaders(),
         body: JSON.stringify(teamData),
       });
-      return handleResponse(res);
     },
     getMySquads: async () => {
-      const res = await fetch(`${API_BASE}/teams/my/squads`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/teams/my/squads`);
     },
     requestJoin: async (teamId) => {
-      const res = await fetch(`${API_BASE}/teams/${teamId}/join-request`, {
+      return apiFetch(`${API_BASE}/teams/${teamId}/join-request`, {
         method: 'POST',
-        headers: getAuthHeaders(),
       });
-      return handleResponse(res);
     },
     respondJoin: async (teamId, studentId, accept) => {
-      const res = await fetch(`${API_BASE}/teams/${teamId}/respond-request`, {
+      return apiFetch(`${API_BASE}/teams/${teamId}/respond-request`, {
         method: 'POST',
-        headers: getAuthHeaders(),
         body: JSON.stringify({ studentId, accept }),
       });
-      return handleResponse(res);
     },
   },
 
@@ -207,87 +334,66 @@ export const api = {
   students: {
     getAll: async (params = {}) => {
       const query = new URLSearchParams(params).toString();
-      const res = await fetch(`${API_BASE}/students${query ? `?${query}` : ''}`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/students${query ? `?${query}` : ''}`);
     },
     getById: async (id) => {
-      const res = await fetch(`${API_BASE}/students/${id}`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/students/${id}`);
     },
     updateProfile: async (profileData) => {
-      const res = await fetch(`${API_BASE}/students/profile`, {
+      return apiFetch(`${API_BASE}/students/profile`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
         body: JSON.stringify(profileData),
       });
-      return handleResponse(res);
     },
     addPortfolioItem: async (itemData) => {
-      const res = await fetch(`${API_BASE}/students/portfolio`, {
+      return apiFetch(`${API_BASE}/students/portfolio`, {
         method: 'POST',
-        headers: getAuthHeaders(),
         body: JSON.stringify(itemData),
       });
-      return handleResponse(res);
     },
     updatePortfolioItem: async (itemId, itemData) => {
-      const res = await fetch(`${API_BASE}/students/portfolio/${itemId}`, {
+      return apiFetch(`${API_BASE}/students/portfolio/${itemId}`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
         body: JSON.stringify(itemData),
       });
-      return handleResponse(res);
     },
     deletePortfolioItem: async (itemId) => {
-      const res = await fetch(`${API_BASE}/students/portfolio/${itemId}`, {
+      return apiFetch(`${API_BASE}/students/portfolio/${itemId}`, {
         method: 'DELETE',
-        headers: getAuthHeaders(),
       });
-      return handleResponse(res);
     },
   },
 
   // Businesses
   businesses: {
     getAll: async () => {
-      const res = await fetch(`${API_BASE}/businesses`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/businesses`);
     },
     getById: async (id) => {
-      const res = await fetch(`${API_BASE}/businesses/${id}`);
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/businesses/${id}`);
     },
     updateProfile: async (profileData) => {
-      const res = await fetch(`${API_BASE}/businesses/profile`, {
+      return apiFetch(`${API_BASE}/businesses/profile`, {
         method: 'PUT',
-        headers: getAuthHeaders(),
         body: JSON.stringify(profileData),
       });
-      return handleResponse(res);
     },
   },
 
   // Notifications
   notifications: {
     getMy: async () => {
-      const res = await fetch(`${API_BASE}/notifications`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
+      return apiFetch(`${API_BASE}/notifications`);
     },
     markRead: async (id) => {
-      const res = await fetch(`${API_BASE}/notifications/${id}/read`, {
+      return apiFetch(`${API_BASE}/notifications/${id}/read`, {
         method: 'PATCH',
-        headers: getAuthHeaders(),
       });
-      return handleResponse(res);
     },
     markAllRead: async () => {
-      const res = await fetch(`${API_BASE}/notifications/mark-all-read`, {
+      return apiFetch(`${API_BASE}/notifications/mark-all-read`, {
         method: 'PATCH',
-        headers: getAuthHeaders(),
       });
-      return handleResponse(res);
     },
   },
 };

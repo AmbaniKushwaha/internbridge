@@ -9,7 +9,7 @@ import {
   INITIAL_NOTIFICATIONS,
 } from '../data/mockData';
 import { calculateStudentMatchScore, calculateTeamMatchScore } from '../utils/matching';
-import { api } from '../services/api';
+import { api, scheduleAutoRefresh, cancelAutoRefresh } from '../services/api';
 
 const AppContext = createContext(undefined);
 
@@ -264,6 +264,24 @@ export const AppProvider = ({ children }) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  // Listen for automatic token expiration and session invalidation
+  useEffect(() => {
+    const handleAuthExpired = (e) => {
+      setCurrentUser(null);
+      try {
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        localStorage.removeItem('internbridge_auth_token');
+      } catch (err) {
+        console.error(err);
+      }
+      const msg = e?.detail?.message || 'Your session has expired. Please sign in again.';
+      addToast('Session Expired', msg, 'warning');
+    };
+
+    window.addEventListener('auth:expired', handleAuthExpired);
+    return () => window.removeEventListener('auth:expired', handleAuthExpired);
+  }, [addToast]);
+
   // Sync to localStorage
   useEffect(() => {
     try {
@@ -365,9 +383,10 @@ export const AppProvider = ({ children }) => {
         setBusinesses(liveBiz);
       }
 
-      // 6. If user has active JWT token, hydrate account and user collections
+      // 6. If user has active session (token in storage or HttpOnly cookies), hydrate account and user collections
       const token = localStorage.getItem('internbridge_auth_token');
-      if (token) {
+      const savedUser = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
+      if (token || savedUser) {
         const meRes = await api.auth.getMe().catch(() => null);
         if (meRes?.data?.user) {
           const u = meRes.data.user;
@@ -377,10 +396,22 @@ export const AppProvider = ({ children }) => {
             email: u.email,
             name: u.name,
             role: u.role,
-            avatar: u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+            avatar: u.avatar || '',
             createdAt: u.createdAt,
           };
           setCurrentUser(hydrated);
+          scheduleAutoRefresh();
+
+          // Hydrate profile in matching collections
+          if (meRes.data.profile) {
+            if (u.role === 'student') {
+              const norm = normalizeStudent(meRes.data.profile);
+              setStudents((prev) => [norm, ...prev.filter((s) => s.id !== norm.id && s.userId !== norm.userId && s._id !== norm._id)]);
+            } else if (u.role === 'business') {
+              const norm = normalizeBusiness(meRes.data.profile);
+              setBusinesses((prev) => [norm, ...prev.filter((b) => b.id !== norm.id && b.userId !== norm.userId && b._id !== norm._id)]);
+            }
+          }
 
           // Fetch user-specific notifications & applications
           const [notifsRes, appsRes] = await Promise.all([
@@ -529,17 +560,23 @@ export const AppProvider = ({ children }) => {
     return loggedInUser;
   };
 
-  const logout = (navigateFn) => {
-    api.auth.logout();
+  const logout = async (navigateFn) => {
+    cancelAutoRefresh();
+    try {
+      await api.auth.logout();
+    } catch (e) {
+      console.warn('Logout notification error:', e.message);
+    }
     setCurrentUser(null);
     try {
       localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      localStorage.removeItem('internbridge_auth_token');
     } catch (e) {
       console.error(e);
     }
     addToast('Signed out', 'You have been signed out successfully.', 'info');
     if (typeof navigateFn === 'function') {
-      navigateFn('/', { replace: true });
+      navigateFn('/login', { replace: true });
     }
   };
 
@@ -733,14 +770,11 @@ export const AppProvider = ({ children }) => {
 
     let uploadedUrl = localDataUrl;
 
-    // 2. Upload to backend if token exists
+    // 2. Upload to backend API
     try {
-      const token = localStorage.getItem('internbridge_auth_token');
-      if (token) {
-        const res = await api.upload.avatar(file);
-        if (res?.data?.avatar) {
-          uploadedUrl = res.data.avatar;
-        }
+      const res = await api.upload.avatar(file);
+      if (res?.data?.avatar) {
+        uploadedUrl = res.data.avatar;
       }
     } catch (err) {
       console.warn('Backend avatar upload fallback to local image:', err.message);
@@ -749,26 +783,48 @@ export const AppProvider = ({ children }) => {
     // 3. Update current user state
     setCurrentUser((prev) => (prev ? { ...prev, avatar: uploadedUrl } : null));
 
-    // 4. Update student or business state
-    if (currentUser?.role === 'student' && currentStudent) {
+    // 4. Update student or business state across all matching IDs
+    if (currentUser?.role === 'student' || currentStudent) {
       setStudents((prev) =>
-        prev.map((s) => (s.id === currentStudent.id ? { ...s, avatar: uploadedUrl } : s))
+        prev.map((s) =>
+          s.id === currentStudent?.id ||
+          s._id === currentStudent?.id ||
+          s.userId === currentUser?.id ||
+          s.userId === currentUser?._id
+            ? { ...s, avatar: uploadedUrl }
+            : s
+        )
       );
       setTeams((prev) =>
         prev.map((t) => ({
           ...t,
           members: (t.members || []).map((m) =>
-            m.studentId === currentStudent.id ? { ...m, avatar: uploadedUrl } : m
+            m.studentId === currentStudent?.id || m.studentId === currentStudent?._id
+              ? { ...m, avatar: uploadedUrl }
+              : m
           ),
         }))
       );
-    } else if (currentUser?.role === 'business' && currentBusiness) {
+      api.students.updateProfile({ avatar: uploadedUrl }).catch(() => {});
+    } else if (currentUser?.role === 'business' || currentBusiness) {
       setBusinesses((prev) =>
-        prev.map((b) => (b.id === currentBusiness.id ? { ...b, logo: uploadedUrl } : b))
+        prev.map((b) =>
+          b.id === currentBusiness?.id ||
+          b._id === currentBusiness?.id ||
+          b.userId === currentUser?.id ||
+          b.userId === currentUser?._id
+            ? { ...b, logo: uploadedUrl }
+            : b
+        )
       );
       setProjects((prev) =>
-        prev.map((p) => (p.businessId === currentBusiness.id ? { ...p, businessLogo: uploadedUrl } : p))
+        prev.map((p) =>
+          p.businessId === currentBusiness?.id || p.businessId === currentBusiness?._id
+            ? { ...p, businessLogo: uploadedUrl }
+            : p
+        )
       );
+      api.businesses.updateProfile({ avatar: uploadedUrl, logo: uploadedUrl }).catch(() => {});
     }
 
     addToast('Picture Uploaded', 'Your profile picture has been updated.');
@@ -776,19 +832,25 @@ export const AppProvider = ({ children }) => {
   };
 
   const updateStudentProfile = async (data) => {
-    if (!currentStudent) return;
+    const student = currentStudent || students[0];
+    if (!student) return;
 
-    // Persist to backend if token exists
-    api.students.updateProfile(data).catch((err) => {
-      console.warn('Backend profile update fallback:', err.message);
-    });
+    let backendRes = null;
+    try {
+      backendRes = await api.students.updateProfile(data);
+    } catch (err) {
+      console.warn('Backend profile update note:', err.message);
+      if (err.message && !err.message.includes('fetch')) {
+        addToast('Update Notice', err.message, 'warning');
+      }
+    }
 
-    const newAvatar = data.avatar;
-    const newName = data.name;
+    const newAvatar = backendRes?.data?.user?.avatar !== undefined ? backendRes.data.user.avatar : data.avatar;
+    const newName = backendRes?.data?.user?.name || data.name;
 
     setStudents((prev) =>
       prev.map((s) => {
-        if (s.id === currentStudent.id) {
+        if (s.id === student.id || s._id === student.id || s.userId === currentUser?.id) {
           return {
             ...s,
             ...data,
@@ -816,9 +878,9 @@ export const AppProvider = ({ children }) => {
       setTeams((prev) =>
         prev.map((t) => ({
           ...t,
-          leaderName: t.leaderId === currentStudent.id && newName ? newName : t.leaderName,
+          leaderName: t.leaderId === student.id && newName ? newName : t.leaderName,
           members: (t.members || []).map((m) =>
-            m.studentId === currentStudent.id
+            m.studentId === student.id
               ? {
                   ...m,
                   name: newName || m.name,
@@ -830,24 +892,32 @@ export const AppProvider = ({ children }) => {
       );
     }
 
-    addToast('Profile Updated', 'Your student profile details have been saved.');
+    addToast('Profile Saved', 'Your student profile details have been saved.');
+    return backendRes?.data || true;
   };
 
   const updateBusinessProfile = async (data) => {
-    if (!currentBusiness) return;
+    const biz = currentBusiness || businesses[0];
+    if (!biz) return;
 
+    let backendRes = null;
     try {
-      await api.businesses.updateProfile(data);
+      backendRes = await api.businesses.updateProfile(data);
     } catch (err) {
-      console.warn('Backend business profile update fallback:', err.message);
+      console.warn('Backend business profile update note:', err.message);
+      if (err.message && !err.message.includes('fetch')) {
+        addToast('Update Notice', err.message, 'warning');
+      }
     }
 
-    const newLogo = data.logo !== undefined ? data.logo : data.avatar;
-    const newName = data.companyName || data.name;
+    const newLogo = backendRes?.data?.user?.avatar !== undefined
+      ? backendRes.data.user.avatar
+      : (data.logo !== undefined ? data.logo : data.avatar);
+    const newName = backendRes?.data?.business?.companyName || data.companyName || data.name;
 
     setBusinesses((prev) =>
       prev.map((b) =>
-        b.id === currentBusiness.id || b.userId === currentUser?.id
+        b.id === biz.id || b._id === biz.id || b.userId === currentUser?.id
           ? {
               ...b,
               ...data,
@@ -874,32 +944,47 @@ export const AppProvider = ({ children }) => {
     if (newLogo !== undefined) {
       setProjects((prev) =>
         prev.map((p) =>
-          p.businessId === currentBusiness.id ? { ...p, businessLogo: newLogo } : p
+          p.businessId === biz.id ? { ...p, businessLogo: newLogo } : p
         )
       );
     }
 
-    addToast('Business Profile Updated', 'Your business profile details have been saved.');
+    addToast('Business Profile Saved', 'Your business profile details have been saved.');
+    return backendRes?.data || true;
   };
 
   const updateUserProfile = async (data) => {
     if (!currentUser) return;
 
+    let backendRes = null;
     try {
-      await api.auth.updateProfile(data);
+      backendRes = await api.auth.updateProfile(data);
     } catch (err) {
-      console.warn('Backend auth profile update fallback:', err.message);
+      console.warn('Backend user profile update note:', err.message);
+      if (err.message) {
+        addToast('Update Notice', err.message, 'warning');
+      }
     }
 
-    setCurrentUser((prev) => (prev ? { ...prev, ...data } : null));
+    const updatedUser = backendRes?.data?.user;
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...data,
+            ...(updatedUser ? { name: updatedUser.name, avatar: updatedUser.avatar } : {}),
+          }
+        : null
+    );
 
-    if (currentUser.role === 'student' && currentStudent) {
-      updateStudentProfile(data);
-    } else if (currentUser.role === 'business' && currentBusiness) {
-      updateBusinessProfile(data);
+    if (currentUser.role === 'student') {
+      await updateStudentProfile(data);
+    } else if (currentUser.role === 'business') {
+      await updateBusinessProfile(data);
     } else {
       addToast('Profile Saved', 'Your user account details have been updated.');
     }
+    return backendRes?.data || true;
   };
 
   const addPortfolioItem = async (item) => {

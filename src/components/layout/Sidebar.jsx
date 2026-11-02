@@ -47,6 +47,7 @@ export const Sidebar = ({ role }) => {
   const adminLinks = [
     { to: '/admin/dashboard', label: 'Platform Console', icon: ShieldAlert },
     { to: '/projects', label: 'Projects Directory', icon: Compass },
+    { to: '/admin/profile', label: 'Admin Profile', icon: UserCheck },
   ];
 
   const links =
@@ -114,7 +115,7 @@ export const Sidebar = ({ role }) => {
 
       {/* Role Context Profile snippet at bottom of sidebar */}
       <div className="p-3 m-3 border border-slate-200/80 bg-slate-50/70 rounded-2xl">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <NavLink to="/profile" className="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition-opacity cursor-pointer group">
           <Avatar
             src={currentUser?.avatar}
             name={currentUser?.name || 'User'}
@@ -122,12 +123,12 @@ export const Sidebar = ({ role }) => {
             rounded="rounded-lg"
           />
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-slate-900 truncate">{currentUser?.name}</div>
+            <div className="text-xs font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">{currentUser?.name}</div>
             <div className="text-[11px] text-slate-500 capitalize truncate">
-              {role} Console
+              {role} Console · Profile
             </div>
           </div>
-        </div>
+        </NavLink>
         <button
           onClick={() => {
             logout();

@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AppProvider } from './context/AppContext';
+import { AppProvider, useApp } from './context/AppContext';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
@@ -15,9 +15,11 @@ import { TeamDetailPage } from './pages/public/TeamDetailPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 
+// Common User Profile
+import { UserProfilePage } from './pages/common/UserProfilePage';
+
 // Student Pages
 import { StudentDashboard } from './pages/student/StudentDashboard';
-import { StudentProfileEdit } from './pages/student/StudentProfileEdit';
 import { StudentPortfolioPage } from './pages/student/StudentPortfolioPage';
 import { StudentApplicationsPage } from './pages/student/StudentApplicationsPage';
 import { StudentTeamsPage } from './pages/student/StudentTeamsPage';
@@ -27,7 +29,6 @@ import { StudentNotificationsPage } from './pages/student/StudentNotificationsPa
 
 // Business Pages
 import { BusinessDashboard } from './pages/business/BusinessDashboard';
-import { BusinessProfilePage } from './pages/business/BusinessProfilePage';
 import { BusinessProjectsPage } from './pages/business/BusinessProjectsPage';
 import { PostProjectWizard } from './pages/business/PostProjectWizard';
 import { BusinessApplicantsPage } from './pages/business/BusinessApplicantsPage';
@@ -36,11 +37,29 @@ import { BusinessNotificationsPage } from './pages/business/BusinessNotification
 // Admin Pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 
+function ProfileRedirect() {
+  const { currentUser } = useApp();
+  if (!currentUser) return <Navigate to="/login" replace />;
+  if (currentUser.role === 'business') return <Navigate to="/business/profile" replace />;
+  if (currentUser.role === 'admin') return <Navigate to="/admin/profile" replace />;
+  return <Navigate to="/student/profile" replace />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AppProvider>
         <Routes>
+          {/* Global Profile Redirection */}
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <ProfileRedirect />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Public Routes with PublicLayout - accessible to all (including logged-in users) */}
           <Route element={<PublicLayout />}>
             <Route path="/" element={<LandingPage />} />
@@ -63,7 +82,7 @@ export default function App() {
             }
           >
             <Route path="dashboard" element={<StudentDashboard />} />
-            <Route path="profile" element={<StudentProfileEdit />} />
+            <Route path="profile" element={<UserProfilePage />} />
             <Route path="portfolio" element={<StudentPortfolioPage />} />
             <Route path="applications" element={<StudentApplicationsPage />} />
             <Route path="teams" element={<StudentTeamsPage />} />
@@ -84,7 +103,7 @@ export default function App() {
             }
           >
             <Route path="dashboard" element={<BusinessDashboard />} />
-            <Route path="profile" element={<BusinessProfilePage />} />
+            <Route path="profile" element={<UserProfilePage />} />
             <Route path="projects" element={<BusinessProjectsPage />} />
             <Route path="projects/new" element={<PostProjectWizard />} />
             <Route path="projects/:projectId/applicants" element={<BusinessApplicantsPage />} />
@@ -102,6 +121,7 @@ export default function App() {
             }
           >
             <Route path="dashboard" element={<AdminDashboard />} />
+            <Route path="profile" element={<UserProfilePage />} />
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
           </Route>
 

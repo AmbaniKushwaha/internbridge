@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { User } from 'lucide-react';
 
 const AVATAR_GRADIENTS = [
@@ -9,6 +9,23 @@ const AVATAR_GRADIENTS = [
   'from-amber-500 to-orange-600 text-white',
   'from-rose-500 to-pink-600 text-white',
 ];
+
+export const resolveAvatarUrl = (url) => {
+  if (!url) return '';
+  if (
+    url.startsWith('data:') ||
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('blob:')
+  ) {
+    return url;
+  }
+  if (url.startsWith('/uploads/')) {
+    const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    return `${backendUrl.replace(/\/+$/, '')}${url}`;
+  }
+  return url;
+};
 
 const getInitials = (name = '') => {
   if (!name) return 'U';
@@ -35,7 +52,12 @@ export const Avatar = ({
   rounded = 'rounded-xl',
   alt,
 }) => {
+  const resolvedSrc = resolveAvatarUrl(src);
   const [hasError, setHasError] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [src, resolvedSrc]);
 
   const sizeClasses = {
     xs: 'w-6 h-6 text-[10px]',
@@ -51,9 +73,9 @@ export const Avatar = ({
 
   return (
     <div className={`relative inline-flex shrink-0 select-none ${className}`}>
-      {src && !hasError ? (
+      {resolvedSrc && !hasError ? (
         <img
-          src={src}
+          src={resolvedSrc}
           alt={alt || name}
           referrerPolicy="no-referrer"
           onError={() => setHasError(true)}

@@ -19,7 +19,11 @@ export const ProtectedRoute = ({ allowedRole, children }) => {
   }
 
   // 2. Prevent unauthorized role access
-  const isAllowed = allowedRole ? currentUser.role === allowedRole : true;
+  const isAllowed = allowedRole
+    ? Array.isArray(allowedRole)
+      ? allowedRole.includes(currentUser.role)
+      : currentUser.role === allowedRole
+    : true;
 
   useEffect(() => {
     if (!isAllowed && !warnedRef.current) {

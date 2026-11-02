@@ -496,6 +496,14 @@ export const Navbar = () => {
                               <span>System Administration</span>
                             </Link>
                             <Link
+                              to="/admin/profile"
+                              onClick={() => setUserDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
+                            >
+                              <UserIcon className="w-4 h-4 text-slate-400" />
+                              <span>Admin Profile</span>
+                            </Link>
+                            <Link
                               to="/projects"
                               onClick={() => setUserDropdownOpen(false)}
                               className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
@@ -735,6 +743,14 @@ export const Navbar = () => {
                 >
                   <span>Admin Console</span>
                   <Shield className="w-4 h-4 text-amber-700" />
+                </Link>
+                <Link
+                  to="/admin/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
+                >
+                  <span>Admin Profile</span>
+                  <UserIcon className="w-4 h-4 text-slate-400" />
                 </Link>
                 <Link
                   to="/projects"

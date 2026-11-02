@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
   Layers,
@@ -19,6 +19,7 @@ import { Modal } from '../../components/common/Modal';
 export const LoginPage = () => {
   const { currentUser, login, switchUserRole, addToast } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,7 +58,8 @@ export const LoginPage = () => {
       const loggedUser = await login(email.trim(), role, password);
       if (loggedUser) {
         const actualRole = loggedUser?.role || role;
-        navigate(getDashboardPathForRole(actualRole), { replace: true });
+        const targetPath = location.state?.from || getDashboardPathForRole(actualRole);
+        navigate(targetPath, { replace: true });
       }
     } catch (err) {
       const msg = err.message || 'Authentication failed. Please check your credentials.';
@@ -72,7 +74,8 @@ export const LoginPage = () => {
     setErrorMessage('');
     const switchedUser = switchUserRole(selectedRole, targetId);
     const actualRole = switchedUser?.role || selectedRole;
-    navigate(getDashboardPathForRole(actualRole), { replace: true });
+    const targetPath = location.state?.from || getDashboardPathForRole(actualRole);
+    navigate(targetPath, { replace: true });
   };
 
   const handleForgotSubmit = (e) => {
@@ -120,7 +123,7 @@ export const LoginPage = () => {
         )}
       </div>
 
-      {/* Demo Quick-Login Box */}
+      {/* Demo Quick-Login Box }
       <div className="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 space-y-3">
         <div className="text-xs font-bold text-indigo-900 flex items-center justify-between">
           <span>One-Click Test Accounts</span>
@@ -172,7 +175,7 @@ export const LoginPage = () => {
             <span className="text-[11px] text-amber-700 font-semibold">Enter →</span>
           </button>
         </div>
-      </div>
+      </div> 
 
       {/* Error Alert Banner */}
       {errorMessage && (

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Avatar } from './Avatar';
 import {
   Camera,
@@ -8,7 +8,6 @@ import {
   Link as LinkIcon,
   Check,
   Loader2,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -45,6 +44,7 @@ export const AvatarUpload = ({
   role = 'student',
 }) => {
   const { uploadAvatar, addToast } = useApp();
+  const [localPreview, setLocalPreview] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [showPresets, setShowPresets] = useState(false);
@@ -52,31 +52,52 @@ export const AvatarUpload = ({
   const [customUrl, setCustomUrl] = useState('');
   const fileInputRef = useRef(null);
 
+  // Sync preview when currentAvatar changes from outside
+  useEffect(() => {
+    if (currentAvatar && currentAvatar !== localPreview) {
+      setLocalPreview('');
+    }
+  }, [currentAvatar]);
+
+  const activeAvatar = localPreview || currentAvatar;
+
   const handleFileProcess = async (file) => {
     if (!file) return;
 
-    // Check file type
     if (!file.type.startsWith('image/')) {
       addToast('Invalid file format', 'Please select an image file (PNG, JPG, WEBP, GIF).', 'error');
       return;
     }
 
-    // Check size limit (5MB)
     if (file.size > 5 * 1024 * 1024) {
       addToast('File too large', 'Please choose an image under 5MB.', 'error');
       return;
     }
 
+    // 1. Instant local preview for immediate responsive feedback
+    const previewBlob = URL.createObjectURL(file);
+    setLocalPreview(previewBlob);
+
+    // 2. Upload to server
     try {
       setIsUploading(true);
-      const url = await uploadAvatar(file);
-      if (url && onAvatarChange) {
-        onAvatarChange(url);
+      const serverUrl = await uploadAvatar(file);
+      if (serverUrl && onAvatarChange) {
+        onAvatarChange(serverUrl);
       }
     } catch (err) {
-      console.error('Avatar upload failed:', err);
+      console.warn('Backend avatar upload notice:', err.message);
+      // Fallback: Read as base64 data URL so user doesn't lose image
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (onAvatarChange) onAvatarChange(reader.result);
+      };
+      reader.readAsDataURL(file);
     } finally {
       setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -107,13 +128,18 @@ export const AvatarUpload = ({
   };
 
   const handleRemove = () => {
+    setLocalPreview('');
     if (onAvatarChange) {
       onAvatarChange('');
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
     addToast('Picture Removed', 'Reverted to default monogram avatar.', 'info');
   };
 
   const handleApplyPreset = (url) => {
+    setLocalPreview('');
     if (onAvatarChange) {
       onAvatarChange(url);
     }
@@ -121,9 +147,9 @@ export const AvatarUpload = ({
     addToast('Preset Applied', 'Profile picture updated from presets.');
   };
 
-  const handleApplyCustomUrl = (e) => {
-    e.preventDefault();
+  const handleApplyCustomUrl = () => {
     if (!customUrl.trim()) return;
+    setLocalPreview('');
     if (onAvatarChange) {
       onAvatarChange(customUrl.trim());
     }
@@ -157,7 +183,7 @@ export const AvatarUpload = ({
           {/* Avatar Preview with Camera badge */}
           <div className="relative group shrink-0">
             <Avatar
-              src={currentAvatar}
+              src={activeAvatar}
               name={name}
               size="2xl"
               rounded="rounded-2xl"
@@ -189,7 +215,7 @@ export const AvatarUpload = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/png, image/jpeg, image/jpg, image/webp, image/gif"
+                accept="image/png, image/jpeg, image/jpg, image/webp, image/gif, image/svg+xml"
                 onChange={handleFileSelect}
                 className="hidden"
               />
@@ -231,7 +257,7 @@ export const AvatarUpload = ({
                 <span>Link URL</span>
               </button>
 
-              {currentAvatar && (
+              {activeAvatar && (
                 <button
                   type="button"
                   onClick={handleRemove}
@@ -247,23 +273,30 @@ export const AvatarUpload = ({
               Drag and drop your image directly here, or click <strong className="text-slate-700 font-semibold">Upload Photo</strong> to browse your files.
             </p>
 
-            {/* Custom URL Input Accordion */}
+            {/* Custom URL Input */}
             {showUrlInput && (
-              <form onSubmit={handleApplyCustomUrl} className="flex gap-2 pt-1 animate-in fade-in duration-150">
+              <div className="flex gap-2 pt-1 animate-in fade-in duration-150">
                 <input
                   type="url"
                   placeholder="Paste direct image URL (https://...)"
                   value={customUrl}
                   onChange={(e) => setCustomUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleApplyCustomUrl();
+                    }
+                  }}
                   className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={handleApplyCustomUrl}
                   className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer"
                 >
                   Apply
                 </button>
-              </form>
+              </div>
             )}
           </div>
         </div>
@@ -289,7 +322,7 @@ export const AvatarUpload = ({
                   type="button"
                   onClick={() => handleApplyPreset(preset.url)}
                   className={`group relative p-1 rounded-xl border transition-all cursor-pointer flex flex-col items-center gap-1 ${
-                    currentAvatar === preset.url
+                    activeAvatar === preset.url
                       ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-500/20'
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
                   }`}
@@ -302,7 +335,7 @@ export const AvatarUpload = ({
                   <span className="text-[10px] text-slate-600 font-medium truncate w-full text-center">
                     {preset.label}
                   </span>
-                  {currentAvatar === preset.url && (
+                  {activeAvatar === preset.url && (
                     <span className="absolute top-1 right-1 bg-indigo-600 text-white p-0.5 rounded-full">
                       <Check className="w-2.5 h-2.5" />
                     </span>
@@ -316,4 +349,3 @@ export const AvatarUpload = ({
     </div>
   );
 };
-
