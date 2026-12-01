@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
@@ -12,15 +12,104 @@ import {
   Award,
   Search,
   Check,
+  GraduationCap,
+  PlayCircle,
+  Rocket,
+  CheckCircle2,
+  Building2,
+  Star,
 } from 'lucide-react';
 import { formatINR } from '../../utils/matching';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig, useInView, useReducedMotion, animate } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { AvatarGroup } from '../../components/ui/AvatarGroup';
+import heroStudentsImg from '../../assets/images/hero-students-collaboration.png';
+
+const HERO_STATS = [
+  { id: 'projects', icon: Briefcase, target: 500, decimals: 0, suffix: '+', label: 'Projects' },
+  { id: 'students', icon: Users, target: 10000, decimals: 0, suffix: '+', label: 'Students' },
+  { id: 'businesses', icon: Building2, target: 300, decimals: 0, suffix: '+', label: 'Businesses' },
+  { id: 'rating', icon: Star, target: 4.8, decimals: 1, suffix: '/5', label: 'User Rating' },
+];
+
+const HERO_FLOATING_CARDS = [
+  {
+    id: 'real-projects',
+    icon: Rocket,
+    title: 'Real Projects',
+    subtitle: 'Work on the business problems.',
+    positionClass: 'md:absolute md:-top-5 md:right-4 lg:-top-6 lg:right-8 z-20',
+    floatY: [-5, 5, -5],
+    duration: 4.6,
+    delay: 0.25,
+  },
+  {
+    id: 'build-team',
+    icon: Users,
+    title: 'Build Your Team',
+    subtitle: 'Find like-minded learners.',
+    positionClass: 'md:absolute md:top-[56%] md:-left-4 lg:-left-8 z-20',
+    floatY: [5, -5, 5],
+    duration: 5.2,
+    delay: 0.4,
+  },
+  {
+    id: 'get-experience',
+    icon: CheckCircle2,
+    title: 'Get Experience',
+    subtitle: 'Add real projects to your resume.',
+    positionClass: 'md:absolute md:-bottom-5 md:right-4 lg:-bottom-6 lg:right-6 z-20',
+    floatY: [-4, 6, -4],
+    duration: 4.9,
+    delay: 0.55,
+  },
+];
+
+const AnimatedStatNumber = ({ target, decimals = 0, suffix = '' }) => {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: true, amount: 0.3 });
+  const shouldReduceMotion = useReducedMotion();
+  const [displayValue, setDisplayValue] = useState(
+    shouldReduceMotion
+      ? decimals > 0
+        ? target.toFixed(decimals)
+        : target.toLocaleString('en-US')
+      : '0'
+  );
+
+  useEffect(() => {
+    if (shouldReduceMotion) {
+      setDisplayValue(decimals > 0 ? target.toFixed(decimals) : target.toLocaleString('en-US'));
+      return;
+    }
+    if (!isInView) return;
+
+    const controls = animate(0, target, {
+      duration: 1.35,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (latest) => {
+        if (decimals > 0) {
+          setDisplayValue(latest.toFixed(decimals));
+        } else {
+          setDisplayValue(Math.round(latest).toLocaleString('en-US'));
+        }
+      },
+    });
+    return () => controls.stop();
+  }, [isInView, target, decimals, shouldReduceMotion]);
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {displayValue}
+      {suffix}
+    </span>
+  );
+};
 
 export const LandingPage = () => {
-  const { projects, students } = useApp();
+  const { projects } = useApp();
   const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion();
 
   const [activeWorkflowStep, setActiveWorkflowStep] = useState(0);
 
@@ -80,198 +169,257 @@ export const LandingPage = () => {
   ];
 
   const featuredProjects = projects.slice(0, 3);
-  const dominantProject = projects[0] || {
-    title: 'Next-Gen E-Commerce PWA Storefront',
-    businessName: 'Bangalore TechRetail',
-    category: 'Full-Stack Web',
-    budgetAmount: 25000,
-    durationWeeks: 4,
-    shortDescription: 'Looking for a 3-student squad to build a lightning-fast React PWA storefront with secure checkout integration.',
-    requiredSkills: ['React', 'Tailwind', 'REST API', 'PWA'],
-  };
+  const heroHeadlineLines = [
+    { words: ['Real', 'Work.'], gradient: false },
+    { words: ['Real', 'People.'], gradient: false },
+    { words: ['Greater', 'Impact.'], gradient: true },
+  ];
 
   return (
     <div className="bg-[#141414] text-[#F4F0E8] selection:bg-indigo-600 selection:text-white">
-      {/* Cinematic Hero Section */}
-      <section className="relative pt-24 pb-32 md:pt-36 md:pb-48 bg-[#141414] overflow-hidden border-b border-white/10">
-        {/* Grain overlay */}
-        <div className="absolute inset-0 bg-noise opacity-20 pointer-events-none" />
-        <div className="absolute top-1/3 left-1/4 w-[700px] h-[350px] bg-indigo-600/15 blur-[140px] pointer-events-none rounded-full" />
-        <div className="absolute bottom-10 right-1/4 w-[500px] h-[250px] bg-blue-500/10 blur-[120px] pointer-events-none rounded-full" />
+      {/* Premium SaaS Hero Section */}
+      <MotionConfig reducedMotion="user">
+        <motion.section
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+          className="relative pt-10 pb-14 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20 bg-gradient-to-br from-[#F4F8FF] via-[#F9FBFF] to-[#EAF1FF] text-slate-900 overflow-hidden border-b border-blue-100/80"
+        >
+          {/* Ambient Organic Background Shapes */}
+          <motion.div
+            aria-hidden="true"
+            animate={!shouldReduceMotion ? { y: [0, -10, 0], x: [0, 6, 0] } : undefined}
+            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute -top-24 -right-20 w-[560px] h-[560px] rounded-full bg-gradient-to-br from-[#1463E8]/15 via-blue-200/35 to-indigo-200/30 blur-3xl pointer-events-none"
+          />
+          <motion.div
+            aria-hidden="true"
+            animate={!shouldReduceMotion ? { y: [0, 10, 0], x: [0, -6, 0] } : undefined}
+            transition={{ duration: 9.5, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute -bottom-24 left-1/4 w-[460px] h-[300px] rounded-full bg-gradient-to-tr from-blue-100/60 via-indigo-100/40 to-sky-100/40 blur-3xl pointer-events-none"
+          />
 
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 lg:gap-12 items-center">
-            {/* Left Column: Asymmetrical Editorial Headline */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-7 space-y-8 text-left"
-            >
-              {/* <div className="inline-flex items-center gap-2.5 text-xs font-mono uppercase tracking-widest text-indigo-400 bg-white/5 border border-white/10 px-4 py-2 rounded-full">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Student-Business Project Discovery & Team Matching</span>
-              </div> */}
-
-              <h1 className="text-5xl sm:text-7xl lg:text-8xl font-display font-bold tracking-tight leading-[0.98] text-balance">
-                Real work. <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-blue-300 to-indigo-200">
-                  Real people.
-                </span> <br />
-                Your next big thing.
-              </h1>
-
-              <p className="text-lg sm:text-xl text-[#F4F0E8]/70 leading-relaxed max-w-xl font-normal text-balance">
-                InternBridge connects ambitious students, individual talent, and student squads with growing businesses through verifiable real-world projects.
-              </p>
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-5 pt-4">
-                <button
-                  onClick={() => navigate('/projects')}
-                  className="px-8 py-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-3 shadow-lg shadow-indigo-600/35 transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            {/* Two-Column Main Hero Content (~42% text / ~58% image on desktop) */}
+            <div className="grid grid-cols-1 lg:grid-cols-[42fr_58fr] gap-10 lg:gap-8 xl:gap-12 items-center">
+              {/* Left Column */}
+              <div className="space-y-5 sm:space-y-6 text-left">
+                {/* Badge */}
+                <motion.div
+                  initial={{ opacity: 0, y: -14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-blue-200/80 shadow-xs text-xs font-semibold text-slate-700"
                 >
-                  <Compass className="w-5 h-5" />
-                  <span>Explore Projects</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
+                  <GraduationCap className="w-4 h-4 text-[#1463E8] shrink-0" />
+                  <span>Student &bull; Business &bull; Real Impact</span>
+                </motion.div>
 
-                <button
-                  onClick={() => navigate('/student/teams/create')}
-                  className="px-8 py-4 rounded-xl bg-white/5 hover:bg-white/10 text-[#F4F0E8] border border-white/15 font-semibold flex items-center gap-3 transition-all duration-200 cursor-pointer hover:border-white/30"
-                >
-                  <Users className="w-5 h-5 text-indigo-400" />
-                  <span>Build Your Team</span>
-                </button>
-              </div>
-
-              {/* Truthful Stats Metadata */}
-              <div className="pt-10 border-t border-white/10 grid grid-cols-3 gap-6 max-w-lg">
-                <div>
-                  <div className="text-2xl sm:text-3xl font-display font-bold text-white">Verified</div>
-                  <div className="text-xs text-[#F4F0E8]/60 font-medium mt-1">Business Briefs</div>
-                </div>
-                <div>
-                  <div className="text-2xl sm:text-3xl font-display font-bold text-white">Squads</div>
-                  <div className="text-xs text-[#F4F0E8]/60 font-medium mt-1">& Individual Talent</div>
-                </div>
-                <div>
-                  <div className="text-2xl sm:text-3xl font-display font-bold text-white">Direct</div>
-                  <div className="text-xs text-[#F4F0E8]/60 font-medium mt-1">Founder Access</div>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Right Column: Animated Living Collaboration Scene */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.9, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-5 relative"
-            >
-              <div className="relative mx-auto max-w-md lg:max-w-none">
-                {/* Subtle Glow */}
-                <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500/30 to-blue-500/30 rounded-3xl blur-2xl opacity-40" />
-
-                <div className="relative bg-[#1a1a1a] border border-white/15 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 backdrop-blur-xl">
-                  {/* Scene Header */}
-                  <div className="flex items-center justify-between pb-4 border-b border-white/10">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400 font-bold font-mono">
-                        IB
-                      </div>
-                      <div>
-                        <div className="text-sm font-bold text-white">Active Collaboration Scene</div>
-                        <div className="text-xs text-[#F4F0E8]/60">Squad Formation & Brief Match</div>
-                      </div>
-                    </div>
-                    <span className="px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 text-xs font-mono font-medium">
-                      Squad Ready
+                {/* Staggered Word Headline */}
+                <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] xl:text-[3.85rem] font-extrabold tracking-tight leading-[1.06] text-slate-900">
+                  {heroHeadlineLines.map((line, lineIdx) => (
+                    <span key={lineIdx} className="block">
+                      {line.words.map((word, wordIdx) => {
+                        const globalIdx = lineIdx * 2 + wordIdx;
+                        return (
+                          <motion.span
+                            key={`${lineIdx}-${word}`}
+                            initial={{ opacity: 0, y: 18 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{
+                              duration: 0.5,
+                              delay: 0.08 + globalIdx * 0.06,
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className={`inline-block mr-[0.26em] last:mr-0 ${
+                              line.gradient
+                                ? 'bg-gradient-to-r from-[#1463E8] via-blue-600 to-indigo-600 bg-clip-text text-transparent'
+                                : ''
+                            }`}
+                          >
+                            {word}
+                          </motion.span>
+                        );
+                      })}
                     </span>
-                  </div>
+                  ))}
+                </h1>
 
-                  {/* Simulated Brief Card */}
-                  <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-mono text-indigo-400">
-                      <span>{dominantProject.category}</span>
-                      <span>{formatINR(dominantProject.budgetAmount)}</span>
-                    </div>
-                    <h3 className="font-display font-bold text-lg text-white">
-                      {dominantProject.title}
-                    </h3>
-                    <p className="text-xs text-[#F4F0E8]/70 leading-relaxed">
-                      {dominantProject.shortDescription}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {dominantProject.requiredSkills.map((skill) => (
-                        <span key={skill} className="px-2.5 py-1 rounded-md bg-white/5 text-[#F4F0E8]/90 text-xs font-mono border border-white/10">
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                {/* Description */}
+                <motion.p
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.55, delay: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  className="text-base sm:text-[17px] text-slate-600 leading-relaxed max-w-lg font-normal"
+                >
+                  InternBridge connects students with real-world projects from businesses, helping you build skills, gain experience and make a difference — together.
+                </motion.p>
 
-                  {/* Connected Teammates Preview */}
-                  <div className="space-y-3 pt-2">
-                    <div className="text-xs font-mono uppercase tracking-wider text-[#F4F0E8]/50">Matched Squad Members</div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
-                          AK
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-white">Aarav K.</div>
-                          <div className="text-[10px] text-[#F4F0E8]/60 font-mono">Full-Stack Lead</div>
-                        </div>
-                      </div>
-                      <div className="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
-                          PS
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-white">Priya S.</div>
-                          <div className="text-[10px] text-[#F4F0E8]/60 font-mono">UI/UX Designer</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                {/* CTA Buttons */}
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.55, delay: 0.48, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex flex-wrap items-center gap-3.5 pt-1"
+                >
+                  <button
+                    type="button"
+                    onClick={() => navigate('/projects')}
+                    className="px-6 py-3.5 rounded-full bg-gradient-to-r from-[#1463E8] via-blue-600 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 text-white text-sm font-semibold inline-flex items-center gap-2.5 shadow-lg shadow-[#1463E8]/25 hover:shadow-xl hover:shadow-[#1463E8]/35 transition-all duration-200 cursor-pointer hover:scale-[1.03] active:scale-[0.98]"
+                  >
+                    <span>Explore Projects</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
 
-                  {/* Action Footer */}
-                  <div className="pt-4 border-t border-white/10 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <AvatarGroup avatars={students.slice(0, 3)} max={3} size="sm" />
-                      <span className="text-xs text-[#F4F0E8]/60">Squad of 3</span>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/how-it-works')}
+                    className="px-6 py-3.5 rounded-full bg-white/95 hover:bg-blue-50/80 text-slate-800 border border-blue-200/90 hover:border-[#1463E8] text-sm font-semibold inline-flex items-center gap-2 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:scale-[1.03] active:scale-[0.98]"
+                  >
+                    <PlayCircle className="w-4 h-4 text-[#1463E8]" />
+                    <span>How It Works</span>
+                  </button>
+                </motion.div>
+              </div>
+
+              {/* Right Column: Curved Organic Blue Backdrop + Students Photo + Floating Glass Cards */}
+              <div className="relative lg:pl-4 py-2 sm:py-4">
+                <div className="relative mx-auto w-full max-w-xl lg:max-w-none">
+                  {/* Organic Curved Blue Shapes Behind Image */}
+                  <motion.div
+                    aria-hidden="true"
+                    animate={
+                      !shouldReduceMotion
+                        ? { y: [0, -8, 0], rotate: [0, 2, 0] }
+                        : undefined
+                    }
+                    transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+                    className="absolute -inset-3 sm:-inset-5 rounded-[44%_56%_58%_42%/46%_42%_58%_54%] bg-gradient-to-tr from-[#1463E8]/22 via-blue-300/35 to-indigo-300/30 blur-xl pointer-events-none"
+                  />
+                  <motion.div
+                    aria-hidden="true"
+                    animate={
+                      !shouldReduceMotion
+                        ? { y: [0, 7, 0], rotate: [0, -1.5, 0] }
+                        : undefined
+                    }
+                    transition={{ duration: 6.2, repeat: Infinity, ease: 'easeInOut' }}
+                    className="absolute -top-3 right-6 w-4/5 h-4/5 rounded-[52%_48%_40%_60%/55%_45%_55%_45%] bg-gradient-to-bl from-[#1463E8]/18 via-sky-200/45 to-indigo-100/40 pointer-events-none"
+                  />
+
+                  {/* Main Students Collaboration Image */}
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.7, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative z-10 rounded-3xl overflow-hidden bg-white shadow-[0_24px_60px_-15px_rgba(20,99,232,0.20)] ring-1 ring-blue-100/90"
+                  >
+                    <div className="relative w-full aspect-[16/9]">
+                      <img
+                        src={heroStudentsImg}
+                        alt="Four college students collaborating around a laptop on InternBridge"
+                        className="w-full h-full object-cover object-[50%_28%] select-none"
+                        loading="eager"
+                        decoding="async"
+                      />
+                      {/* Soft bottom edge blend matching light hero aesthetic */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white/35 to-transparent pointer-events-none"
+                      />
                     </div>
-                    <button
-                      onClick={() => navigate('/projects')}
-                      className="text-xs font-mono font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>View Brief</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
+                  </motion.div>
+
+                  {/* Floating Glassmorphism Cards: Floating around image on md+, clean grid below on mobile */}
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:mt-0 md:block">
+                    {HERO_FLOATING_CARDS.map((card) => {
+                      const CardIcon = card.icon;
+                      return (
+                        <motion.div
+                          key={card.id}
+                          initial={{ opacity: 0, y: 14, scale: 0.95 }}
+                          animate={
+                            !shouldReduceMotion
+                              ? {
+                                  opacity: 1,
+                                  scale: 1,
+                                  y: card.floatY,
+                                }
+                              : { opacity: 1, y: 0, scale: 1 }
+                          }
+                          transition={{
+                            opacity: { duration: 0.45, delay: card.delay },
+                            scale: { duration: 0.45, delay: card.delay },
+                            y: !shouldReduceMotion
+                              ? {
+                                  duration: card.duration,
+                                  repeat: Infinity,
+                                  ease: 'easeInOut',
+                                  delay: card.delay,
+                                }
+                              : { duration: 0.45, delay: card.delay },
+                          }}
+                          className={`${card.positionClass} flex items-center gap-2.5 md:gap-2.5 lg:gap-3 px-3.5 py-2.5 md:px-3 md:py-2 lg:px-4 lg:py-2.5 rounded-2xl bg-white/85 backdrop-blur-md border border-white/95 shadow-[0_12px_30px_rgba(15,23,42,0.09)] ring-1 ring-blue-100/70 md:max-w-[215px] lg:max-w-[245px]`}
+                        >
+                          <div className="w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#1463E8] shrink-0">
+                            <CardIcon className="w-4 h-4 lg:w-[18px] lg:h-[18px]" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs lg:text-[13px] font-bold text-slate-900 leading-tight truncate">
+                              {card.title}
+                            </div>
+                            <div className="text-[11px] lg:text-xs text-slate-500 leading-snug mt-0.5">
+                              {card.subtitle}
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
                   </div>
                 </div>
+              </div>
+            </div>
 
-                {/* Floating SVG Connection Indicator */}
-                
-                {/* <motion.div
-                  animate={{ y: [-4, 4, -4] }}
-                  transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute -bottom-6 -left-6 bg-[#1a1a1a] border border-white/15 px-4 py-3 rounded-xl shadow-xl backdrop-blur-md hidden sm:flex items-center gap-3"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
-                    ✓
-                  </div>
-                  <div>
-                     {<div className="text-xs font-bold text-white">Verified Portfolio Match</div> }
-                    <div className="text-[10px] text-[#F4F0E8]/60">GitHub & Figma Linked</div>
-                  </div>
-                </motion.div> */}
+            {/* Statistics Row: 4 horizontal stats with subtle vertical separators (2x2 on mobile) */}
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-10 lg:mt-12 pt-7 border-t border-blue-200/60"
+            >
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-y-5 gap-x-4 md:gap-0 md:divide-x md:divide-blue-200/70 max-w-4xl">
+                {HERO_STATS.map((stat, idx) => {
+                  const StatIcon = stat.icon;
+                  return (
+                    <div
+                      key={stat.id}
+                      className={`flex items-center gap-3 ${
+                        idx === 0 ? 'md:pr-6' : 'md:px-6'
+                      }`}
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-white/90 border border-blue-100 shadow-2xs flex items-center justify-center text-[#1463E8] shrink-0">
+                        <StatIcon className="w-[18px] h-[18px]" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                          <AnimatedStatNumber
+                            target={stat.target}
+                            decimals={stat.decimals}
+                            suffix={stat.suffix}
+                          />
+                        </div>
+                        <div className="text-xs font-medium text-slate-500 truncate">
+                          {stat.label}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </motion.div>
           </div>
-        </div>
-      </section>
+        </motion.section>
+      </MotionConfig>
 
       {/* Editorial Section: Warm Ivory Surface */}
       <section className="py-28 bg-[#F4F0E8] text-[#141414] relative">

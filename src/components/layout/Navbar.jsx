@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { formatINR } from '../../utils/matching';
 import { Avatar } from '../ui/Avatar';
 import {
   Layers,
   Bell,
-  Menu,
+  Search,
   X,
   User as UserIcon,
   LogOut,
@@ -21,22 +23,201 @@ import {
   UserPlus,
   Shield,
   HelpCircle,
+  Home,
+  Info,
+  ArrowRight,
+  Sparkles,
 } from 'lucide-react';
 
+const GUEST_LINKS = [
+  { to: '/', label: 'Home', icon: Home },
+  { to: '/projects', label: 'Explore Projects', icon: Compass },
+  { to: '/how-it-works', label: 'How It Works', icon: HelpCircle },
+  { to: '/about', label: 'About', icon: Info },
+];
+
+const ROLE_DESKTOP_LINKS = {
+  student: [
+    { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/projects', label: 'Explore Projects', icon: Compass },
+    { to: '/student/teams', label: 'Squads & Teams', icon: Users },
+  ],
+  business: [
+    { to: '/business/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/business/projects', label: 'Active Projects', icon: Briefcase },
+    { to: '/projects', label: 'Market Briefs', icon: Compass },
+    { to: '/business/profile', label: 'Company Profile', icon: Building },
+  ],
+  admin: [
+    { to: '/admin/dashboard', label: 'Admin Console', icon: Shield },
+    { to: '/projects', label: 'Public Projects', icon: Compass },
+  ],
+};
+
+const ROLE_MOBILE_LINKS = {
+  student: [
+    { to: '/student/dashboard', label: 'Student Dashboard', icon: LayoutDashboard, highlight: true },
+    { to: '/projects', label: 'Explore Projects', icon: Compass },
+    { to: '/student/applications', label: 'My Applications', icon: FileText },
+    { to: '/student/teams', label: 'Squads & Teams', icon: Users },
+    { to: '/student/find-teammates', label: 'Find Teammates', icon: UserPlus },
+    { to: '/student/portfolio', label: 'Showcase Portfolio', icon: FolderGit2 },
+    { to: '/student/profile', label: 'Profile Settings', icon: UserIcon },
+  ],
+  business: [
+    { to: '/business/dashboard', label: 'Business Dashboard', icon: LayoutDashboard, highlight: true },
+    { to: '/business/projects/new', label: '+ Post New Project', icon: PlusCircle, cta: true },
+    { to: '/business/projects', label: 'Active Projects', icon: Briefcase },
+    { to: '/projects', label: 'Market Briefs', icon: Compass },
+    { to: '/business/profile', label: 'Company Profile', icon: Building },
+  ],
+  admin: [
+    { to: '/admin/dashboard', label: 'Admin Console', icon: Shield, highlight: true },
+    { to: '/admin/profile', label: 'Admin Profile', icon: UserIcon },
+    { to: '/projects', label: 'Public Projects Review', icon: Compass },
+  ],
+};
+
+const ROLE_DROPDOWN_LINKS = {
+  student: [
+    { to: '/student/applications', label: 'My Applications', icon: FileText },
+    { to: '/student/teams', label: 'Squads & Teams', icon: Users },
+    { to: '/student/find-teammates', label: 'Find Teammates', icon: UserPlus },
+    { to: '/student/portfolio', label: 'Portfolio Showcase', icon: FolderGit2 },
+    { to: '/student/profile', label: 'Profile Settings', icon: UserIcon },
+  ],
+  business: [
+    { to: '/business/projects/new', label: 'Post New Project', icon: PlusCircle, accent: true },
+    { to: '/business/projects', label: 'Active Projects', icon: Briefcase },
+    { to: '/business/profile', label: 'Company Profile', icon: Building },
+    { to: '/business/notifications', label: 'Notifications', icon: Bell },
+  ],
+  admin: [
+    { to: '/admin/dashboard', label: 'System Administration', icon: Shield, bold: true },
+    { to: '/admin/profile', label: 'Admin Profile', icon: UserIcon },
+    { to: '/projects', label: 'Public Projects Feed', icon: Compass },
+  ],
+};
+
+const getRoleBadge = (role) => {
+  switch (role) {
+    case 'student':
+      return {
+        label: 'Student',
+        classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+        dot: 'bg-emerald-500',
+      };
+    case 'business':
+      return {
+        label: 'Business',
+        classes: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+        dot: 'bg-indigo-500',
+      };
+    case 'admin':
+      return {
+        label: 'Admin',
+        classes: 'bg-amber-50 text-amber-800 border-amber-200/80',
+        dot: 'bg-amber-500',
+      };
+    default:
+      return {
+        label: 'Visitor',
+        classes: 'bg-slate-100 text-slate-600 border-slate-200',
+        dot: 'bg-slate-400',
+      };
+  }
+};
+
 export const Navbar = () => {
-  const { currentUser, notifications, logout } = useApp();
+  const { currentUser, notifications, projects = [], logout } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isScrolled, setIsScrolled] = useState(false);
+
   const navigate = useNavigate();
   const location = useLocation();
+
+  const headerRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  // Track subtle scroll elevation
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 8);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Close menus on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setNotifDropdownOpen(false);
+    setUserDropdownOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname]);
+
+  // Close popovers on outside click or Escape key
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) {
+        setNotifDropdownOpen(false);
+        setUserDropdownOpen(false);
+        setSearchOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setNotifDropdownOpen(false);
+        setUserDropdownOpen(false);
+        setSearchOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  // Auto-focus search input when opened
+  useEffect(() => {
+    if (searchOpen) {
+      const timer = setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [searchOpen]);
 
   const unreadCount = notifications.filter(
     (n) => !n.isRead && (!currentUser || n.userId === currentUser.id)
   ).length;
+
   const userNotifications = notifications
     .filter((n) => !currentUser || n.userId === currentUser.id)
     .slice(0, 5);
+
+  const filteredSearchProjects = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = projects.filter((p) => p.status === 'Open' || !p.status);
+    if (!q) return list.slice(0, 4);
+    return list
+      .filter((p) => {
+        const inTitle = (p.title || '').toLowerCase().includes(q);
+        const inCategory = (p.category || '').toLowerCase().includes(q);
+        const inBiz = (p.businessName || '').toLowerCase().includes(q);
+        const inSkills = (p.requiredSkills || []).some((s) => s.toLowerCase().includes(q));
+        return inTitle || inCategory || inBiz || inSkills;
+      })
+      .slice(0, 5);
+  }, [projects, searchQuery]);
 
   const getDashboardPath = () => {
     if (!currentUser) return '/login';
@@ -52,731 +233,623 @@ export const Navbar = () => {
     navigate('/', { replace: true });
   };
 
-  const isActive = (path) => {
-    if (path === '/') return location.pathname === '/';
-    return location.pathname.startsWith(path);
+  const handleSearchToggle = () => {
+    setSearchOpen((prev) => !prev);
+    setNotifDropdownOpen(false);
+    setUserDropdownOpen(false);
+    setMobileMenuOpen(false);
   };
 
-  // Role tag styling helper
-  const getRoleBadge = (role) => {
-    switch (role) {
-      case 'student':
-        return {
-          label: 'Student',
-          classes: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-          dot: 'bg-emerald-500',
-        };
-      case 'business':
-        return {
-          label: 'Business',
-          classes: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
-          dot: 'bg-indigo-500',
-        };
-      case 'admin':
-        return {
-          label: 'Admin',
-          classes: 'bg-amber-50 text-amber-800 border-amber-200/80',
-          dot: 'bg-amber-500',
-        };
-      default:
-        return {
-          label: 'Visitor',
-          classes: 'bg-slate-100 text-slate-600 border-slate-200',
-          dot: 'bg-slate-400',
-        };
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setSearchOpen(false);
+    if (searchQuery.trim() && filteredSearchProjects.length === 1) {
+      navigate(`/projects/${filteredSearchProjects[0].id}`);
+    } else {
+      navigate('/projects');
     }
+    setSearchQuery('');
+  };
+
+  const isActive = (path) => {
+    if (path === '/') return location.pathname === '/';
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
   };
 
   const roleBadge = currentUser ? getRoleBadge(currentUser.role) : null;
+  const desktopLinks = currentUser
+    ? ROLE_DESKTOP_LINKS[currentUser.role] || GUEST_LINKS
+    : GUEST_LINKS;
+  const mobileRoleLinks = currentUser ? ROLE_MOBILE_LINKS[currentUser.role] || [] : [];
+  const dropdownLinks = currentUser ? ROLE_DROPDOWN_LINKS[currentUser.role] || [] : [];
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 transition-all">
+    <motion.header
+      ref={headerRef}
+      initial={{ opacity: 0, y: -12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className={`sticky top-0 z-40 w-full border-b transition-all duration-300 backdrop-blur-xl ${
+        isScrolled
+          ? 'bg-white/90 border-indigo-100/90 shadow-[0_8px_30px_rgba(30,41,59,0.06)]'
+          : 'bg-gradient-to-r from-white/85 via-blue-50/40 to-indigo-50/55 border-slate-200/70'
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-4 h-16">
-          {/* Brand Wordmark */}
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 group select-none"
+        <div className="flex items-center justify-between gap-3 md:gap-4 h-16 sm:h-[68px]">
+          {/* Left: Brand Logo */}
+          <div className="flex items-center lg:flex-1 min-w-0">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 group select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-xl"
+            >
+              <motion.div
+                whileHover={{ y: -1.5, rotate: -4, scale: 1.05 }}
+                whileTap={{ scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+                className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-indigo-700 flex items-center justify-center text-white ring-1 ring-inset ring-white/25 shadow-[0_4px_14px_rgba(79,70,229,0.24)] group-hover:shadow-[0_6px_20px_rgba(59,130,246,0.35)] transition-shadow duration-300"
+              >
+                <Layers className="w-[18px] h-[18px] text-white" />
+              </motion.div>
+              <span className="font-extrabold tracking-tight text-slate-900 text-lg sm:text-xl">
+                Intern
+                <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                  Bridge
+                </span>
+              </span>
+            </Link>
+          </div>
+
+          {/* Center: Desktop & Tablet Navigation Links */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden md:flex items-center justify-center md:gap-4 lg:gap-7 text-[13px] lg:text-sm font-medium text-slate-600"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 flex items-center justify-center text-white shadow-sm group-hover:shadow-[0_2px_12px_rgba(79,70,229,0.35)] transition-all">
-              <Layers className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-extrabold tracking-tight text-slate-900 text-xl">
-              Intern<span className="text-indigo-600">Bridge</span>
-            </span>
-          </Link>
+            {desktopLinks.map((item) => {
+              const active = isActive(item.to);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`relative py-2 whitespace-nowrap flex items-center gap-1.5 transition-colors duration-200 group ${
+                    active ? 'text-indigo-600 font-semibold' : 'text-slate-600 hover:text-slate-950'
+                  }`}
+                >
+                  {currentUser && (
+                    <Icon
+                      className={`w-3.5 h-3.5 transition-colors duration-200 ${
+                        active ? 'text-indigo-600' : 'text-slate-400 group-hover:text-indigo-500'
+                      }`}
+                    />
+                  )}
+                  <span>{item.label}</span>
 
-          {/* Desktop Navigation Links — Separated Strictly by User Role */}
-          <nav className="hidden md:flex items-center gap-6 text-xs sm:text-sm font-semibold text-slate-600">
-            {/* GUEST NAVIGATION */}
-            {!currentUser && (
-              <>
-                <Link
-                  to="/projects"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap ${
-                    isActive('/projects') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  Explore Projects
+                  {/* Active gliding underline */}
+                  {active ? (
+                    <motion.span
+                      layoutId="navbar-active-underline"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full bg-gradient-to-r from-blue-600 to-indigo-600"
+                    />
+                  ) : (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-gradient-to-r from-blue-500/70 to-indigo-500/70 scale-x-0 origin-center transition-transform duration-250 ease-out group-hover:scale-x-100" />
+                  )}
                 </Link>
-                <Link
-                  to="/how-it-works"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap ${
-                    isActive('/how-it-works') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  How It Works
-                </Link>
-              </>
-            )}
-
-            {/* STUDENT NAVIGATION */}
-            {currentUser?.role === 'student' && (
-              <>
-                <Link
-                  to="/student/dashboard"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/student/dashboard') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <LayoutDashboard className="w-4 h-4 text-slate-400" />
-                  <span>Dashboard</span>
-                </Link>
-                {/* <Link
-                  to="/projects"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/projects') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <Compass className="w-4 h-4 text-slate-400" />
-                  <span>Explore Projects</span>
-                </Link> */}
-                {/* <Link
-                  to="/student/applications"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/student/applications') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <FileText className="w-4 h-4 text-slate-400" />
-                  <span>My Applications</span>
-                </Link> */}
-                {/* <Link
-                  to="/student/teams"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/student/teams') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <Users className="w-4 h-4 text-slate-400" />
-                  <span>Squads & Teams</span>
-                </Link> */}
-                {/* <Link
-                  to="/student/find-teammates"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/student/find-teammates') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <UserPlus className="w-4 h-4 text-slate-400" />
-                  <span>Find Teammates</span>
-                </Link> */}
-              </>
-            )}
-
-            {/* BUSINESS NAVIGATION */}
-            {currentUser?.role === 'business' && (
-              <>
-                <Link
-                  to="/business/dashboard"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/business/dashboard') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <LayoutDashboard className="w-4 h-4 text-slate-400" />
-                  <span>Dashboard</span>
-                </Link>
-                <Link
-                  to="/business/projects"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/business/projects') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <Briefcase className="w-4 h-4 text-slate-400" />
-                  <span>Active Projects</span>
-                </Link>
-                <Link
-                  to="/projects"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/projects') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <Compass className="w-4 h-4 text-slate-400" />
-                  <span>Market Briefs</span>
-                </Link>
-                <Link
-                  to="/business/profile"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/business/profile') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <Building className="w-4 h-4 text-slate-400" />
-                  <span>Company Profile</span>
-                </Link>
-              </>
-            )}
-
-            {/* ADMIN NAVIGATION */}
-            {currentUser?.role === 'admin' && (
-              <>
-                <Link
-                  to="/admin/dashboard"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/admin/dashboard') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <Shield className="w-4 h-4 text-slate-400" />
-                  <span>Admin Console</span>
-                </Link>
-                <Link
-                  to="/projects"
-                  className={`hover:text-indigo-600 transition-colors whitespace-nowrap flex items-center gap-1.5 ${
-                    isActive('/projects') ? 'text-indigo-600 font-bold' : ''
-                  }`}
-                >
-                  <Compass className="w-4 h-4 text-slate-400" />
-                  <span>Public Projects</span>
-                </Link>
-              </>
-            )}
+              );
+            })}
           </nav>
 
-          {/* Right Action & User Controls */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Right: Search, Auth Buttons / User Controls, Mobile Menu Button */}
+          <div className="flex items-center justify-end gap-2 sm:gap-2.5 lg:flex-1 shrink-0">
+            {/* Search Icon Button */}
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.94 }}
+              onClick={handleSearchToggle}
+              aria-label={searchOpen ? 'Close search' : 'Search projects'}
+              aria-expanded={searchOpen}
+              className={`p-2 rounded-full transition-colors duration-200 cursor-pointer ${
+                searchOpen
+                  ? 'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80'
+                  : 'text-slate-500 hover:text-indigo-600 hover:bg-blue-50/80'
+              }`}
+            >
+              {searchOpen ? <X className="w-[18px] h-[18px]" /> : <Search className="w-[18px] h-[18px]" />}
+            </motion.button>
+
             {/* Business Quick Action: "+ Post Project" */}
             {currentUser?.role === 'business' && (
               <Link
                 to="/business/projects/new"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-all shadow-xs"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 rounded-full transition-all duration-200 shadow-sm shadow-teal-600/20 hover:-translate-y-0.5 hover:shadow-md whitespace-nowrap"
               >
-                <PlusCircle className="w-4 h-4" />
+                <PlusCircle className="w-3.5 h-3.5" />
                 <span>Post Project</span>
               </Link>
             )}
 
-            {/* Student Quick Action: "Find Projects" */}
-            {/* {currentUser?.role === 'student' && (
-              <Link
-                to="/projects"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100/80 rounded-xl transition-all border border-indigo-200/70"
-              >
-                <Compass className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Explore Briefs</span>
-              </Link>
-            )} */}
-
             {currentUser ? (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 {/* Notifications trigger */}
                 <div className="relative">
-                  <button
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
                     onClick={() => {
                       setNotifDropdownOpen(!notifDropdownOpen);
                       setUserDropdownOpen(false);
+                      setSearchOpen(false);
                     }}
-                    className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl relative cursor-pointer transition-colors"
+                    className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-blue-50/80 rounded-full relative cursor-pointer transition-colors"
                     aria-label="View notifications"
+                    aria-expanded={notifDropdownOpen}
                   >
-                    <Bell className="w-5 h-5" />
+                    <Bell className="w-[18px] h-[18px]" />
                     {unreadCount > 0 && (
-                      <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
                     )}
-                  </button>
+                  </motion.button>
 
-                  {/* Dropdown popup */}
-                  {notifDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-                      <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
-                        <span className="font-bold text-sm text-slate-900">Notifications</span>
-                        <Link
-                          to={
-                            currentUser.role === 'student'
-                              ? '/student/notifications'
-                              : '/business/notifications'
-                          }
-                          onClick={() => setNotifDropdownOpen(false)}
-                          className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-                        >
-                          View all ({notifications.length})
-                        </Link>
-                      </div>
-                      <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                        {userNotifications.length === 0 ? (
-                          <div className="py-8 text-center text-xs text-slate-400">
-                            No notifications yet
-                          </div>
-                        ) : (
-                          userNotifications.map((n) => (
-                            <Link
-                              key={n.id}
-                              to={n.link || '#'}
-                              onClick={() => setNotifDropdownOpen(false)}
-                              className={`block px-4 py-3 text-xs hover:bg-slate-50 transition-colors ${
-                                !n.isRead ? 'bg-indigo-50/30' : ''
-                              }`}
-                            >
-                              <div className="font-semibold text-slate-900 flex items-center justify-between">
-                                <span className="truncate pr-2">{n.title}</span>
-                                {!n.isRead && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
-                                )}
-                              </div>
-                              <p className="text-slate-600 mt-1 line-clamp-2 leading-relaxed">
-                                {n.message}
-                              </p>
-                            </Link>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  {/* Notifications Dropdown */}
+                  <AnimatePresence>
+                    {notifDropdownOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className="absolute right-0 mt-2.5 w-80 sm:w-96 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 py-2 z-50"
+                      >
+                        <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
+                          <span className="font-bold text-sm text-slate-900">Notifications</span>
+                          <Link
+                            to={
+                              currentUser.role === 'student'
+                                ? '/student/notifications'
+                                : '/business/notifications'
+                            }
+                            onClick={() => setNotifDropdownOpen(false)}
+                            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                          >
+                            View all ({notifications.length})
+                          </Link>
+                        </div>
+                        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                          {userNotifications.length === 0 ? (
+                            <div className="py-8 text-center text-xs text-slate-400">
+                              No notifications yet
+                            </div>
+                          ) : (
+                            userNotifications.map((n) => (
+                              <Link
+                                key={n.id}
+                                to={n.link || '#'}
+                                onClick={() => setNotifDropdownOpen(false)}
+                                className={`block px-4 py-3 text-xs hover:bg-slate-50/80 transition-colors ${
+                                  !n.isRead ? 'bg-indigo-50/35' : ''
+                                }`}
+                              >
+                                <div className="font-semibold text-slate-900 flex items-center justify-between">
+                                  <span className="truncate pr-2">{n.title}</span>
+                                  {!n.isRead && (
+                                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
+                                  )}
+                                </div>
+                                <p className="text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+                                  {n.message}
+                                </p>
+                              </Link>
+                            ))
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
-                {/* Profile menu */}
+                {/* Profile Menu */}
                 <div className="relative">
                   <button
+                    type="button"
                     onClick={() => {
                       setUserDropdownOpen(!userDropdownOpen);
                       setNotifDropdownOpen(false);
+                      setSearchOpen(false);
                     }}
-                    className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-xl border border-slate-200/90 hover:bg-slate-50 cursor-pointer transition-colors shadow-2xs"
+                    aria-expanded={userDropdownOpen}
+                    className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-full border border-slate-200/80 bg-white/80 hover:bg-white hover:border-indigo-200 cursor-pointer transition-all duration-200 shadow-2xs"
                   >
                     <Avatar
                       src={currentUser.avatar}
                       name={currentUser.name}
                       size="xs"
-                      rounded="rounded-lg"
+                      rounded="rounded-full"
                     />
                     <div className="hidden sm:flex flex-col text-left leading-tight">
-                      <span className="text-xs font-bold text-slate-800 max-w-[110px] truncate">
+                      <span className="text-xs font-bold text-slate-800 max-w-[100px] truncate">
                         {currentUser.name}
                       </span>
-                      <span className="text-[10px] font-semibold text-slate-500 capitalize">
+                      <span className="text-[10px] font-medium text-slate-500 capitalize">
                         {currentUser.role}
                       </span>
                     </div>
-                    {/* Role Pill */}
                     <span
-                      className={`hidden lg:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${roleBadge?.classes}`}
+                      className={`hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${roleBadge?.classes}`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${roleBadge?.dot}`} />
                       {roleBadge?.label}
                     </span>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                        userDropdownOpen ? 'rotate-180' : ''
+                      }`}
+                    />
                   </button>
 
-                  {userDropdownOpen && (
-                    <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-                      <div className="px-4 py-2.5 border-b border-slate-100">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="text-xs font-bold text-slate-900 truncate">
-                            {currentUser.name}
+                  <AnimatePresence>
+                    {userDropdownOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className="absolute right-0 mt-2.5 w-60 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 py-2 z-50"
+                      >
+                        <div className="px-4 py-2.5 border-b border-slate-100">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-xs font-bold text-slate-900 truncate">
+                              {currentUser.name}
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border capitalize ${roleBadge?.classes}`}
+                            >
+                              {roleBadge?.label}
+                            </span>
                           </div>
-                          <span
-                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border capitalize ${roleBadge?.classes}`}
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {currentUser.email}
+                          </div>
+                        </div>
+
+                        <div className="py-1 text-xs">
+                          <Link
+                            to={getDashboardPath()}
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors font-semibold"
                           >
-                            {roleBadge?.label}
-                          </span>
+                            <LayoutDashboard className="w-4 h-4 text-slate-400" />
+                            <span>Console Dashboard</span>
+                          </Link>
+
+                          {dropdownLinks.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <Link
+                                key={item.to}
+                                to={item.to}
+                                onClick={() => setUserDropdownOpen(false)}
+                                className={`flex items-center gap-2.5 px-4 py-2 transition-colors ${
+                                  item.accent
+                                    ? 'text-teal-800 bg-teal-50/70 hover:bg-teal-100 font-bold'
+                                    : item.bold
+                                    ? 'text-slate-700 hover:bg-slate-50 hover:text-indigo-600 font-semibold'
+                                    : 'text-slate-700 hover:bg-slate-50 hover:text-indigo-600'
+                                }`}
+                              >
+                                <Icon
+                                  className={`w-4 h-4 ${
+                                    item.accent ? 'text-teal-700' : 'text-slate-400'
+                                  }`}
+                                />
+                                <span>{item.label}</span>
+                              </Link>
+                            );
+                          })}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                          {currentUser.email}
+
+                        <div className="border-t border-slate-100 pt-1 text-xs">
+                          <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="w-full flex items-center gap-2.5 px-4 py-2 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left font-semibold"
+                          >
+                            <LogOut className="w-4 h-4 text-rose-500" />
+                            <span>Sign Out</span>
+                          </button>
                         </div>
-                      </div>
-
-                      <div className="py-1 text-xs">
-                        <Link
-                          to={getDashboardPath()}
-                          onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors font-semibold"
-                        >
-                          <LayoutDashboard className="w-4 h-4 text-slate-400" />
-                          <span>Console Dashboard</span>
-                        </Link>
-
-                        {/* Student Dropdown Functionality */}
-                        {currentUser.role === 'student' && (
-                          <>
-                            <Link
-                              to="/student/applications"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <FileText className="w-4 h-4 text-slate-400" />
-                              <span>My Applications</span>
-                            </Link>
-                            <Link
-                              to="/student/teams"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <Users className="w-4 h-4 text-slate-400" />
-                              <span>Squads & Teams</span>
-                            </Link>
-                            <Link
-                              to="/student/find-teammates"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <UserPlus className="w-4 h-4 text-slate-400" />
-                              <span>Find Teammates</span>
-                            </Link>
-                            <Link
-                              to="/student/portfolio"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <FolderGit2 className="w-4 h-4 text-slate-400" />
-                              <span>Portfolio Showcase</span>
-                            </Link>
-                            <Link
-                              to="/student/profile"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <UserIcon className="w-4 h-4 text-slate-400" />
-                              <span>Profile Settings</span>
-                            </Link>
-                          </>
-                        )}
-
-                        {/* Business Dropdown Functionality */}
-                        {currentUser.role === 'business' && (
-                          <>
-                            <Link
-                              to="/business/projects/new"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-teal-800 bg-teal-50/70 hover:bg-teal-100 font-bold transition-colors"
-                            >
-                              <PlusCircle className="w-4 h-4 text-teal-700" />
-                              <span>Post New Project</span>
-                            </Link>
-                            <Link
-                              to="/business/projects"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <Briefcase className="w-4 h-4 text-slate-400" />
-                              <span>Active Projects</span>
-                            </Link>
-                            <Link
-                              to="/business/profile"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <Building className="w-4 h-4 text-slate-400" />
-                              <span>Company Profile</span>
-                            </Link>
-                            <Link
-                              to="/business/notifications"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <Bell className="w-4 h-4 text-slate-400" />
-                              <span>Notifications</span>
-                            </Link>
-                          </>
-                        )}
-
-                        {/* Admin Dropdown Functionality */}
-                        {currentUser.role === 'admin' && (
-                          <>
-                            <Link
-                              to="/admin/dashboard"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors font-semibold"
-                            >
-                              <Shield className="w-4 h-4 text-slate-400" />
-                              <span>System Administration</span>
-                            </Link>
-                            <Link
-                              to="/admin/profile"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <UserIcon className="w-4 h-4 text-slate-400" />
-                              <span>Admin Profile</span>
-                            </Link>
-                            <Link
-                              to="/projects"
-                              onClick={() => setUserDropdownOpen(false)}
-                              className="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
-                            >
-                              <Compass className="w-4 h-4 text-slate-400" />
-                              <span>Public Projects Feed</span>
-                            </Link>
-                          </>
-                        )}
-                      </div>
-
-                      <div className="border-t border-slate-100 pt-1 text-xs">
-                        <button
-                          onClick={handleLogout}
-                          className="w-full flex items-center gap-2.5 px-4 py-2 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left font-semibold"
-                        >
-                          <LogOut className="w-4 h-4 text-rose-500" />
-                          <span>Sign Out</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-2.5">
+              /* Guest Desktop/Tablet Auth Buttons */
+              <div className="hidden md:flex items-center gap-2 lg:gap-2.5">
                 <Link
                   to="/login"
-                  className="px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
+                  className="rounded-full border border-blue-200/90 bg-white/90 md:px-4 lg:px-5 py-2 text-xs lg:text-sm font-semibold text-blue-700 shadow-2xs transition-all duration-200 hover:border-blue-500 hover:bg-blue-50/80 hover:text-blue-800 active:scale-[0.98] whitespace-nowrap"
                 >
-                  Log In
+                  Login
                 </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-xs"
+                  className="rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 md:px-4 lg:px-5 py-2 text-xs lg:text-sm font-semibold text-white shadow-md shadow-indigo-500/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/30 hover:from-blue-500 hover:to-indigo-600 active:translate-y-0 active:scale-[0.98] whitespace-nowrap"
                 >
-                  Join InternBridge
+                  Get Started
                 </Link>
               </div>
             )}
 
-            {/* Mobile Hamburger Button */}
+            {/* Animated Mobile Hamburger Button */}
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl cursor-pointer"
-              aria-label="Toggle Navigation Menu"
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen((prev) => !prev);
+                setSearchOpen(false);
+              }}
+              className="md:hidden relative w-10 h-10 flex items-center justify-center text-slate-700 hover:text-indigo-600 hover:bg-blue-50/80 rounded-full cursor-pointer transition-colors"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <div className="w-5 h-4 flex flex-col justify-between items-center">
+                <motion.span
+                  animate={mobileMenuOpen ? { rotate: 45, y: 7 } : { rotate: 0, y: 0 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="w-5 h-[2px] rounded-full bg-current origin-center block"
+                />
+                <motion.span
+                  animate={mobileMenuOpen ? { opacity: 0, scaleX: 0 } : { opacity: 1, scaleX: 1 }}
+                  transition={{ duration: 0.16 }}
+                  className="w-5 h-[2px] rounded-full bg-current block"
+                />
+                <motion.span
+                  animate={mobileMenuOpen ? { rotate: -45, y: -7 } : { rotate: 0, y: 0 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="w-5 h-[2px] rounded-full bg-current origin-center block"
+                />
+              </div>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Mobile Drawer Navigation — Strictly Separated by User Role */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-5 space-y-4 animate-in slide-in-from-top-2 duration-150">
-          {currentUser && (
-            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Avatar
-                  src={currentUser.avatar}
-                  name={currentUser.name}
-                  size="sm"
-                  rounded="rounded-lg"
+      {/* Expandable Search Panel */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="border-t border-slate-200/70 bg-white/95 backdrop-blur-xl shadow-lg shadow-slate-900/5"
+          >
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
+              <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+                <Search className="w-4 h-4 text-indigo-500 absolute left-4 pointer-events-none" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search project briefs by title, skill (React, Figma, Python), or company..."
+                  className="w-full pl-11 pr-24 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 bg-slate-50/90 border border-slate-200 rounded-full focus:outline-none focus:bg-white focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 transition-all"
                 />
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 truncate">
-                    {currentUser.name}
-                  </div>
-                  <div className="text-[11px] text-slate-500 capitalize">
-                    {currentUser.role} Account
-                  </div>
+                <div className="absolute right-1.5 flex items-center gap-1">
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                      aria-label="Clear search query"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 transition-all cursor-pointer"
+                  >
+                    Search
+                  </button>
                 </div>
+              </form>
+
+              {/* Live Project Matches */}
+              <div className="mt-3 space-y-1">
+                <div className="flex items-center justify-between px-2 pb-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-indigo-500" />
+                    {searchQuery.trim() ? 'Matching Briefs' : 'Featured Open Briefs'}
+                  </span>
+                  <Link
+                    to="/projects"
+                    onClick={() => setSearchOpen(false)}
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
+                  >
+                    <span>Explore all</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                {filteredSearchProjects.length === 0 ? (
+                  <div className="py-4 px-3 text-center text-xs text-slate-500 bg-slate-50 rounded-xl">
+                    No open briefs matched "{searchQuery}".{' '}
+                    <Link
+                      to="/projects"
+                      onClick={() => setSearchOpen(false)}
+                      className="font-semibold text-indigo-600 hover:underline"
+                    >
+                      Browse all projects
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white overflow-hidden">
+                    {filteredSearchProjects.map((proj) => (
+                      <Link
+                        key={proj.id}
+                        to={`/projects/${proj.id}`}
+                        onClick={() => {
+                          setSearchOpen(false);
+                          setSearchQuery('');
+                        }}
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-blue-50/50 transition-colors group"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-semibold text-slate-800 group-hover:text-indigo-600 truncate transition-colors">
+                            {proj.title}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5 truncate">
+                            <span>{proj.businessName}</span>
+                            <span className="text-slate-300">•</span>
+                            <span className="text-indigo-600 font-medium">{proj.category}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full">
+                            {formatINR(proj.budgetAmount)}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all" />
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
-              <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded border capitalize ${roleBadge?.classes}`}
-              >
-                {roleBadge?.label}
-              </span>
             </div>
-          )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-          <nav className="flex flex-col gap-1.5 text-sm font-semibold">
-            {/* GUEST MOBILE NAVIGATION */}
-            {!currentUser && (
-              <>
-                <Link
-                  to="/projects"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 hover:text-indigo-600 flex items-center justify-between"
-                >
-                  <span>Explore Projects</span>
-                  <Compass className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/how-it-works"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 hover:text-indigo-600 flex items-center justify-between"
-                >
-                  <span>How It Works</span>
-                  <HelpCircle className="w-4 h-4 text-slate-400" />
-                </Link>
-                <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-                  <Link
-                    to="/login"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="w-full text-center py-2.5 rounded-lg text-xs font-bold text-slate-800 bg-slate-100"
+      {/* Mobile Drawer Navigation */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="md:hidden overflow-hidden border-t border-slate-200/80 bg-white/95 backdrop-blur-xl shadow-lg"
+          >
+            <div className="px-4 py-5 space-y-4">
+              {currentUser && (
+                <div className="p-3 bg-slate-50/90 border border-slate-200/80 rounded-2xl flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar
+                      src={currentUser.avatar}
+                      name={currentUser.name}
+                      size="sm"
+                      rounded="rounded-full"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        {currentUser.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 capitalize">
+                        {currentUser.role} Account
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border capitalize shrink-0 ${roleBadge?.classes}`}
                   >
-                    Log In
-                  </Link>
-                  <Link
-                    to="/register"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="w-full text-center py-2.5 rounded-lg text-xs font-bold text-white bg-indigo-600"
-                  >
-                    Join InternBridge
-                  </Link>
+                    {roleBadge?.label}
+                  </span>
                 </div>
-              </>
-            )}
+              )}
 
-            {/* STUDENT MOBILE NAVIGATION */}
-            {currentUser?.role === 'student' && (
-              <>
-                <Link
-                  to="/student/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center justify-between"
-                >
-                  <span>Student Dashboard</span>
-                  <LayoutDashboard className="w-4 h-4 text-indigo-600" />
-                </Link>
-                <Link
-                  to="/projects"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Explore Projects</span>
-                  <Compass className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/student/applications"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>My Applications</span>
-                  <FileText className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/student/teams"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Squads & Teams</span>
-                  <Users className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/student/find-teammates"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Find Teammates</span>
-                  <UserPlus className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/student/portfolio"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Showcase Portfolio</span>
-                  <FolderGit2 className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/student/profile"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Profile Settings</span>
-                  <UserIcon className="w-4 h-4 text-slate-400" />
-                </Link>
-              </>
-            )}
+              <nav aria-label="Mobile Navigation" className="flex flex-col gap-1 text-sm font-medium">
+                {!currentUser ? (
+                  <>
+                    {GUEST_LINKS.map((item) => {
+                      const active = isActive(item.to);
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors ${
+                            active
+                              ? 'bg-indigo-50/90 text-indigo-700 font-semibold'
+                              : 'text-slate-700 hover:bg-slate-50 hover:text-indigo-600'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          <Icon
+                            className={`w-4 h-4 ${active ? 'text-indigo-600' : 'text-slate-400'}`}
+                          />
+                        </Link>
+                      );
+                    })}
 
-            {/* BUSINESS MOBILE NAVIGATION */}
-            {currentUser?.role === 'business' && (
-              <>
-                <Link
-                  to="/business/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg bg-teal-50 text-teal-800 font-bold flex items-center justify-between"
-                >
-                  <span>Business Dashboard</span>
-                  <LayoutDashboard className="w-4 h-4 text-teal-700" />
-                </Link>
-                <Link
-                  to="/business/projects/new"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg bg-teal-700 text-white font-bold flex items-center justify-between shadow-xs"
-                >
-                  <span>+ Post New Project</span>
-                  <PlusCircle className="w-4 h-4 text-white" />
-                </Link>
-                <Link
-                  to="/business/projects"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Active Projects</span>
-                  <Briefcase className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/projects"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Market Briefs</span>
-                  <Compass className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/business/profile"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Company Profile</span>
-                  <Building className="w-4 h-4 text-slate-400" />
-                </Link>
-              </>
-            )}
+                    <div className="pt-3 mt-2 border-t border-slate-100 flex flex-col gap-2.5">
+                      <Link
+                        to="/login"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full text-center py-2.5 rounded-full text-sm font-semibold text-blue-700 border border-blue-200 bg-white hover:bg-blue-50 transition-colors"
+                      >
+                        Login
+                      </Link>
+                      <Link
+                        to="/register"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full text-center py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 shadow-md shadow-indigo-500/20"
+                      >
+                        Get Started
+                      </Link>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {mobileRoleLinks.map((item) => {
+                      const active = isActive(item.to);
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`px-3.5 py-2.5 rounded-xl flex items-center justify-between transition-colors ${
+                            item.cta
+                              ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white font-semibold shadow-sm'
+                              : item.highlight || active
+                              ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                              : 'text-slate-700 hover:bg-slate-50 hover:text-indigo-600'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          <Icon
+                            className={`w-4 h-4 ${
+                              item.cta
+                                ? 'text-white'
+                                : item.highlight || active
+                                ? 'text-indigo-600'
+                                : 'text-slate-400'
+                            }`}
+                          />
+                        </Link>
+                      );
+                    })}
 
-            {/* ADMIN MOBILE NAVIGATION */}
-            {currentUser?.role === 'admin' && (
-              <>
-                <Link
-                  to="/admin/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg bg-amber-50 text-amber-900 font-bold flex items-center justify-between"
-                >
-                  <span>Admin Console</span>
-                  <Shield className="w-4 h-4 text-amber-700" />
-                </Link>
-                <Link
-                  to="/admin/profile"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Admin Profile</span>
-                  <UserIcon className="w-4 h-4 text-slate-400" />
-                </Link>
-                <Link
-                  to="/projects"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-50 flex items-center justify-between"
-                >
-                  <span>Public Projects Review</span>
-                  <Compass className="w-4 h-4 text-slate-400" />
-                </Link>
-              </>
-            )}
-
-            {currentUser && (
-              <div className="pt-2 border-t border-slate-100">
-                <button
-                  onClick={handleLogout}
-                  className="w-full px-3 py-2.5 rounded-lg text-rose-600 hover:bg-rose-50 font-bold flex items-center justify-between text-left cursor-pointer"
-                >
-                  <span>Sign Out</span>
-                  <LogOut className="w-4 h-4 text-rose-500" />
-                </button>
-              </div>
-            )}
-          </nav>
-        </div>
-      )}
-    </header>
+                    <div className="pt-2 mt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full px-3.5 py-2.5 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold flex items-center justify-between text-left cursor-pointer transition-colors"
+                      >
+                        <span>Sign Out</span>
+                        <LogOut className="w-4 h-4 text-rose-500" />
+                      </button>
+                    </div>
+                  </>
+                )}
+              </nav>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.header>
   );
 };
