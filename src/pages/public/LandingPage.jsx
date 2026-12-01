@@ -1,29 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
 import {
-  Compass,
   Users,
   Briefcase,
   ArrowRight,
   Sparkles,
-  ChevronRight,
-  FileCheck2,
-  Award,
-  Search,
-  Check,
   GraduationCap,
   PlayCircle,
   Rocket,
   CheckCircle2,
   Building2,
   Star,
+  Code2,
+  TrendingUp,
+  FolderGit2,
 } from 'lucide-react';
-import { formatINR } from '../../utils/matching';
-import { motion, AnimatePresence, MotionConfig, useInView, useReducedMotion, animate } from 'motion/react';
-import { Button } from '../../components/ui/Button';
-import { AvatarGroup } from '../../components/ui/AvatarGroup';
+import { motion, MotionConfig, useInView, useReducedMotion, animate } from 'motion/react';
 import heroStudentsImg from '../../assets/images/hero-students-collaboration.png';
+import { HowItWorksSection } from '../../components/landing/HowItWorksSection';
+import { ExploreProjectsSection } from '../../components/landing/ExploreProjectsSection';
+import { JoinCtaSection } from '../../components/landing/JoinCtaSection';
 
 const HERO_STATS = [
   { id: 'projects', icon: Briefcase, target: 500, decimals: 0, suffix: '+', label: 'Projects' },
@@ -62,6 +58,57 @@ const HERO_FLOATING_CARDS = [
     floatY: [-4, 6, -4],
     duration: 4.9,
     delay: 0.55,
+  },
+];
+
+const WHY_INTERNBRIDGE_FEATURES = [
+  {
+    id: 'real-world-projects',
+    icon: Code2,
+    title: 'Real-World Projects',
+    description: 'Work on practical projects and gain hands-on experience.',
+    iconBg: 'bg-blue-50 text-[#1463E8] border-blue-100 group-hover:bg-[#1463E8] group-hover:text-white group-hover:border-[#1463E8]',
+    glow: 'from-blue-500/8 to-indigo-500/5',
+  },
+  {
+    id: 'industry-collaboration',
+    icon: Building2,
+    title: 'Industry Collaboration',
+    description: 'Connect with professionals and industry experts.',
+    iconBg: 'bg-indigo-50 text-indigo-600 border-indigo-100 group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600',
+    glow: 'from-indigo-500/8 to-blue-500/5',
+  },
+  {
+    id: 'team-collaboration',
+    icon: Users,
+    title: 'Team Collaboration',
+    description: 'Find teammates, share ideas and build projects together.',
+    iconBg: 'bg-violet-50 text-violet-600 border-violet-100 group-hover:bg-violet-600 group-hover:text-white group-hover:border-violet-600',
+    glow: 'from-violet-500/8 to-indigo-500/5',
+  },
+  {
+    id: 'skill-development',
+    icon: Sparkles,
+    title: 'Skill Development',
+    description: 'Improve technical and professional skills through real work.',
+    iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-100 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600',
+    glow: 'from-emerald-500/8 to-teal-500/5',
+  },
+  {
+    id: 'career-opportunities',
+    icon: TrendingUp,
+    title: 'Career Opportunities',
+    description: 'Discover internships and opportunities to grow your career.',
+    iconBg: 'bg-sky-50 text-sky-600 border-sky-100 group-hover:bg-sky-600 group-hover:text-white group-hover:border-sky-600',
+    glow: 'from-sky-500/8 to-blue-500/5',
+  },
+  {
+    id: 'portfolio-building',
+    icon: FolderGit2,
+    title: 'Portfolio Building',
+    description: 'Showcase your projects and demonstrate your abilities.',
+    iconBg: 'bg-amber-50 text-amber-600 border-amber-100 group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600',
+    glow: 'from-amber-500/8 to-orange-500/5',
   },
 ];
 
@@ -107,68 +154,9 @@ const AnimatedStatNumber = ({ target, decimals = 0, suffix = '' }) => {
 };
 
 export const LandingPage = () => {
-  const { projects } = useApp();
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
 
-  const [activeWorkflowStep, setActiveWorkflowStep] = useState(0);
-
-  const workflowSteps = [
-    {
-      step: '01',
-      title: 'Discover Projects',
-      desc: 'Browse active briefs posted by businesses seeking student teams and individual talent for practical engineering and design tasks.',
-      badge: 'Step 1: Discovery',
-      highlight: 'Real-World Briefs',
-      preview: {
-        headline: 'Verified Business Briefs with Clear Scopes',
-        sub: 'Filter by tech stack, project duration, and remote requirements without vague or unpaid assignments.',
-        icon: Search,
-        tags: ['React Storefront', 'UI/UX Design', 'API Integration', 'Mobile App'],
-      },
-    },
-    {
-      step: '02',
-      title: 'Form a Team',
-      desc: 'Connect with peers across disciplines—combining developers, designers, and strategists to build balanced project squads.',
-      badge: 'Step 2: Team Building',
-      highlight: 'Cross-Disciplinary Squads',
-      preview: {
-        headline: 'Collaborative Squad Formation',
-        sub: 'Invite teammates, align on project goals, and present a unified front to business founders.',
-        icon: Users,
-        tags: ['Full-Stack Lead', 'UI Designer', 'Product Strategist', 'Shared Portfolio'],
-      },
-    },
-    {
-      step: '03',
-      title: 'Apply with Your Portfolio',
-      desc: 'Submit transparent portfolio links, GitHub repositories, and design prototypes rather than traditional paper resumes.',
-      badge: 'Step 3: Application',
-      highlight: 'Portfolio-First',
-      preview: {
-        headline: 'Proof Over Paper Resumes',
-        sub: 'Businesses review real deliverables, past project contributions, and technical proof directly.',
-        icon: FileCheck2,
-        tags: ['GitHub Linked', 'Figma Wireframes', 'Code Samples', 'Verified Profile'],
-      },
-    },
-    {
-      step: '04',
-      title: 'Collaborate & Deliver',
-      desc: 'Work side-by-side with business founders, deliver working software or design artifacts, and build verified experience.',
-      badge: 'Step 4: Collaboration',
-      highlight: 'Direct Founder Mentorship',
-      preview: {
-        headline: 'Direct Mentorship & Real Experience',
-        sub: 'Gain hands-on industry exposure, milestone feedback, and verifiable project credentials for your resume.',
-        icon: Award,
-        tags: ['Direct Access', 'Milestone Reviews', 'Production Deliverables', 'Verified Experience'],
-      },
-    },
-  ];
-
-  const featuredProjects = projects.slice(0, 3);
   const heroHeadlineLines = [
     { words: ['Real', 'Work.'], gradient: false },
     { words: ['Real', 'People.'], gradient: false },
@@ -176,7 +164,7 @@ export const LandingPage = () => {
   ];
 
   return (
-    <div className="bg-[#141414] text-[#F4F0E8] selection:bg-indigo-600 selection:text-white">
+    <div className="bg-white text-slate-900 selection:bg-[#1463E8] selection:text-white">
       {/* Premium SaaS Hero Section */}
       <MotionConfig reducedMotion="user">
         <motion.section
@@ -421,228 +409,101 @@ export const LandingPage = () => {
         </motion.section>
       </MotionConfig>
 
-      {/* Editorial Section: Warm Ivory Surface */}
-      <section className="py-28 bg-[#F4F0E8] text-[#141414] relative">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 space-y-20">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-[#141414]/15 pb-12">
-            <div className="space-y-4 max-w-2xl">
-              <span className="text-xs font-mono uppercase tracking-widest text-indigo-700 bg-indigo-500/10 border border-indigo-500/20 px-3.5 py-1.5 rounded-full">
-                How InternBridge Works
-              </span>
-              <h2 className="text-4xl sm:text-6xl font-display font-bold tracking-tight text-[#141414]">
-                From discovery to real-world collaboration.
-              </h2>
-            </div>
-            <p className="text-base text-[#141414]/70 max-w-sm leading-relaxed">
-              A transparent four-step workflow designed to connect ambitious student talent directly with growing businesses.
-            </p>
-          </div>
+      {/* Why Choose InternBridge / Features Section */}
+      <MotionConfig reducedMotion="user">
+        <section
+          aria-labelledby="why-internbridge-heading"
+          className="relative py-20 sm:py-24 lg:py-28 bg-gradient-to-b from-white via-[#F7FAFF] to-[#F1F6FF] text-slate-900 border-b border-blue-100/80 overflow-hidden"
+        >
+          {/* Subtle Ambient Background Accents */}
+          <div
+            aria-hidden="true"
+            className="absolute top-0 left-1/2 -translate-x-1/2 w-[780px] h-[280px] rounded-full bg-gradient-to-r from-blue-100/45 via-indigo-100/35 to-sky-100/45 blur-3xl pointer-events-none"
+          />
 
-          {/* Workflow Interactive Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Left: Interactive Tabs */}
-            <div className="lg:col-span-5 space-y-4">
-              {workflowSteps.map((item, idx) => {
-                const isActive = activeWorkflowStep === idx;
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            {/* Section Header */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="max-w-2xl mx-auto text-center space-y-4 mb-14 sm:mb-16"
+            >
+              <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-blue-50/90 border border-blue-200/75 text-[11px] font-bold uppercase tracking-[0.16em] text-[#1463E8]">
+                WHY INTERNBRIDGE
+              </span>
+
+              <h2
+                id="why-internbridge-heading"
+                className="text-3xl sm:text-4xl lg:text-[2.75rem] font-extrabold tracking-tight text-slate-900 leading-[1.14]"
+              >
+                Everything You Need to{' '}
+                <span className="bg-gradient-to-r from-[#1463E8] via-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                  Build Your Future
+                </span>
+              </h2>
+
+              <p className="text-base sm:text-[17px] text-slate-600 leading-relaxed">
+                InternBridge bridges the gap between campus learning and industry expectations—connecting you with real opportunities, collaborative squads, and practical experience that matters.
+              </p>
+            </motion.div>
+
+            {/* 6-Card Responsive Grid: 3 cols desktop, 2 cols tablet, 1 col mobile */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              {WHY_INTERNBRIDGE_FEATURES.map((feature, idx) => {
+                const FeatureIcon = feature.icon;
                 return (
-                  <button
-                    key={item.step}
-                    onClick={() => setActiveWorkflowStep(idx)}
-                    className={`w-full text-left p-6 rounded-2xl transition-all duration-300 cursor-pointer border flex items-start gap-5 ${
-                      isActive
-                        ? 'bg-white border-[#141414] shadow-xl shadow-black/5 scale-[1.01]'
-                        : 'bg-[#F4F0E8] border-[#141414]/15 hover:bg-white/60 hover:border-[#141414]/30'
-                    }`}
+                  <motion.div
+                    key={feature.id}
+                    initial={{ opacity: 0, y: 22 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={{
+                      duration: 0.45,
+                      delay: idx * 0.07,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    whileHover={shouldReduceMotion ? undefined : { y: -5 }}
+                    className="group relative h-full rounded-2xl bg-white/90 backdrop-blur-sm border border-slate-200/80 hover:border-blue-300/90 p-6 sm:p-7 shadow-[0_4px_20px_rgba(15,23,42,0.03)] hover:shadow-[0_18px_38px_rgba(20,99,232,0.10)] transition-all duration-300 flex flex-col justify-between overflow-hidden"
                   >
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-display font-bold text-sm shrink-0 transition-colors ${
-                      isActive ? 'bg-[#141414] text-white' : 'bg-[#141414]/5 text-[#141414]/70'
-                    }`}>
-                      {item.step}
+                    {/* Subtle Hover Gradient Tint */}
+                    <div
+                      aria-hidden="true"
+                      className={`absolute inset-0 bg-gradient-to-br ${feature.glow} opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none`}
+                    />
+
+                    <div className="relative z-10">
+                      <div
+                        className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-5 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-3 shadow-2xs ${feature.iconBg}`}
+                      >
+                        <FeatureIcon className="w-5 h-5" />
+                      </div>
+
+                      <h3 className="text-lg font-bold text-slate-900 tracking-tight group-hover:text-[#1463E8] transition-colors duration-200">
+                        {feature.title}
+                      </h3>
+
+                      <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
+                        {feature.description}
+                      </p>
                     </div>
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-mono uppercase tracking-wider text-indigo-700 font-semibold">{item.badge}</div>
-                      <h3 className="font-display font-bold text-xl text-[#141414]">{item.title}</h3>
-                      <p className="text-xs sm:text-sm text-[#141414]/70 leading-relaxed">{item.desc}</p>
-                    </div>
-                  </button>
+                  </motion.div>
                 );
               })}
             </div>
-
-            {/* Right: Dynamic Step Preview */}
-            <div className="lg:col-span-7">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeWorkflowStep}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -15 }}
-                  transition={{ duration: 0.3 }}
-                  className="bg-white border border-[#141414]/15 rounded-3xl p-8 sm:p-12 shadow-2xl shadow-black/5 space-y-8 relative overflow-hidden"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                      {React.createElement(workflowSteps[activeWorkflowStep].preview.icon, { className: 'w-7 h-7' })}
-                    </div>
-                    <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 font-mono font-bold text-xs border border-indigo-200">
-                      {workflowSteps[activeWorkflowStep].highlight}
-                    </span>
-                  </div>
-
-                  <div className="space-y-3">
-                    <h3 className="text-2xl sm:text-4xl font-display font-bold text-[#141414]">
-                      {workflowSteps[activeWorkflowStep].preview.headline}
-                    </h3>
-                    <p className="text-[#141414]/70 text-base leading-relaxed">
-                      {workflowSteps[activeWorkflowStep].preview.sub}
-                    </p>
-                  </div>
-
-                  <div className="space-y-3 pt-4 border-t border-[#141414]/10">
-                    <div className="text-xs font-mono font-bold uppercase tracking-wider text-[#141414]/50">Key Deliverables</div>
-                    <div className="flex flex-wrap gap-2">
-                      {workflowSteps[activeWorkflowStep].preview.tags.map((tag) => (
-                        <div key={tag} className="px-3.5 py-2 rounded-xl bg-[#F4F0E8] border border-[#141414]/10 text-[#141414] text-xs font-mono font-semibold flex items-center gap-2">
-                          <Check className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>{tag}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <button
-                      onClick={() => navigate('/projects')}
-                      className="px-7 py-3.5 rounded-xl bg-[#141414] hover:bg-black text-white font-semibold text-sm flex items-center gap-2.5 transition-all cursor-pointer"
-                    >
-                      <span>Explore Active Projects</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </MotionConfig>
 
-      {/* Featured Projects Portfolio Index (Warm Ivory Surface continued) */}
-      <section className="py-28 bg-[#F4F0E8] border-t border-[#141414]/15">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 space-y-16">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
-            <div className="space-y-4 max-w-2xl">
-              <span className="text-xs font-mono uppercase tracking-widest text-indigo-700 bg-indigo-500/10 border border-indigo-500/20 px-3.5 py-1.5 rounded-full">
-                Curated Opportunities
-              </span>
-              <h2 className="text-4xl sm:text-6xl font-display font-bold tracking-tight text-[#141414]">
-                Featured real-world projects.
-              </h2>
-              <p className="text-[#141414]/70 text-base sm:text-lg">
-                Browse active project briefs posted by businesses seeking individual student talent and cross-functional teams.
-              </p>
-            </div>
-            <button
-              onClick={() => navigate('/projects')}
-              className="px-6 py-3.5 rounded-xl bg-white hover:bg-white/80 text-[#141414] border border-[#141414]/15 font-semibold text-sm flex items-center gap-2 transition-all cursor-pointer shadow-sm"
-            >
-              <Compass className="w-4 h-4 text-indigo-600" />
-              <span>View All Projects</span>
-            </button>
-          </div>
+      {/* How InternBridge Works Interactive Journey */}
+      <HowItWorksSection />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {featuredProjects.map((project) => (
-              <motion.div
-                key={project.id}
-                whileHover={{ y: -4 }}
-                transition={{ duration: 0.2 }}
-                className="bg-white border border-[#141414]/15 rounded-3xl p-8 shadow-sm hover:shadow-xl hover:border-[#141414] transition-all flex flex-col justify-between space-y-8"
-              >
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between">
-                    <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold border border-indigo-100">
-                      {project.category}
-                    </span>
-                    <span className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-                      {formatINR(project.budgetAmount)}
-                    </span>
-                  </div>
+      {/* Explore Projects Discovery Showcase */}
+      <ExploreProjectsSection />
 
-                  <div className="space-y-2.5">
-                    <h3 className="font-display font-bold text-2xl text-[#141414] hover:text-indigo-600 transition-colors">
-                      {project.title}
-                    </h3>
-                    <p className="text-xs font-mono text-[#141414]/60">
-                      {project.businessName} • {project.arrangement}
-                    </p>
-                    <p className="text-sm text-[#141414]/70 line-clamp-3 leading-relaxed pt-1">
-                      {project.shortDescription}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 pt-2">
-                    {project.requiredSkills.slice(0, 3).map((skill) => (
-                      <span key={skill} className="px-3 py-1 rounded-lg bg-[#F4F0E8] text-[#141414]/80 text-xs font-mono border border-[#141414]/10">
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-6 border-t border-[#141414]/10 flex items-center justify-between">
-                  <span className="text-xs font-mono text-[#141414]/60">{project.durationWeeks} weeks duration</span>
-                  <button
-                    onClick={() => navigate(`/projects/${project.id}`)}
-                    className="text-xs font-mono font-bold text-indigo-700 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>View Brief</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Cinematic Closing Section (Ink Black) */}
-      <section className="py-28 bg-[#141414] text-[#F4F0E8] relative overflow-hidden border-t border-white/10">
-        <div className="absolute inset-0 bg-noise opacity-20 pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-indigo-600/15 blur-[120px] pointer-events-none rounded-full" />
-
-        <div className="max-w-5xl mx-auto px-6 sm:px-8 text-center space-y-10 relative z-10">
-          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-indigo-400 bg-white/5 border border-white/10 px-4 py-2 rounded-full">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Begin Your Journey</span>
-          </div>
-
-          <h2 className="text-4xl sm:text-6xl font-display font-bold tracking-tight text-white">
-            Ready to build your real-world portfolio?
-          </h2>
-
-          <p className="text-[#141414]/70 text-base sm:text-xl max-w-2xl mx-auto text-[#F4F0E8]/70">
-            Connect with forward-thinking businesses, form high-performing student squads, and showcase your engineering or design capabilities.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-5 pt-6">
-            <button
-              onClick={() => navigate('/register')}
-              className="px-8 py-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-3 shadow-xl shadow-indigo-600/30 transition-all cursor-pointer hover:scale-105"
-            >
-              <span>Get Started as Student</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={() => navigate('/business/projects/new')}
-              className="px-8 py-4 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/15 font-semibold flex items-center gap-3 transition-all cursor-pointer hover:border-white/30"
-            >
-              <Briefcase className="w-4 h-4 text-indigo-400" />
-              <span>Post a Project as Business</span>
-            </button>
-          </div>
-        </div>
-      </section>
+      {/* Join InternBridge Call-to-Action Section */}
+      <JoinCtaSection />
     </div>
   );
 };
