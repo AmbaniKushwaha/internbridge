@@ -73,7 +73,7 @@ export const HowItWorksSection = () => {
       <section
         id="how-it-works"
         aria-labelledby="how-it-works-heading"
-        className="relative py-20 sm:py-24 lg:py-28 bg-white text-slate-900 border-b border-blue-100/80 overflow-hidden"
+        className="scroll-mt-24 relative py-20 sm:py-24 lg:py-28 bg-white text-slate-900 border-b border-blue-100/80 overflow-hidden"
       >
         {/* Subtle Ambient Background Decorations */}
         <div

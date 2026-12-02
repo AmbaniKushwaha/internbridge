@@ -1,23 +1,22 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { useApp } from '../../context/AppContext';
+import { AuthShell } from '../../components/auth/AuthShell';
+import { Modal } from '../../components/common/Modal';
 import {
-  Layers,
-  UserCheck,
-  Briefcase,
-  ShieldCheck,
   Lock,
   Mail,
   Eye,
   EyeOff,
   AlertCircle,
   Loader2,
+  ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
-import { Modal } from '../../components/common/Modal';
 
 export const LoginPage = () => {
-  const { currentUser, login, switchUserRole, addToast } = useApp();
+  const { currentUser, login, addToast } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -70,14 +69,6 @@ export const LoginPage = () => {
     }
   };
 
-  const handleQuickLogin = (selectedRole, targetId) => {
-    setErrorMessage('');
-    const switchedUser = switchUserRole(selectedRole, targetId);
-    const actualRole = switchedUser?.role || selectedRole;
-    const targetPath = location.state?.from || getDashboardPathForRole(actualRole);
-    navigate(targetPath, { replace: true });
-  };
-
   const handleForgotSubmit = (e) => {
     e.preventDefault();
     setForgotModalOpen(false);
@@ -89,199 +80,199 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-12 space-y-8">
-      {/* Brand Header */}
-      <div className="text-center space-y-2">
-        <Link to="/" className="inline-flex items-center gap-2 text-xl font-extrabold text-slate-900">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-xs">
-            <Layers className="w-5 h-5 text-white" />
-          </div>
-          <span>InternBridge</span>
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-900">Sign in to your account</h1>
-        <p className="text-xs text-slate-500">
-          Enter your registered email and password to access your workspace.
-        </p>
+    <AuthShell
+      badgeText="Welcome Back"
+      welcomeTitle="Welcome Back to InternBridge"
+      welcomeSubtitle="Continue your journey. Connect, collaborate and build something meaningful."
+      highlights={[
+        'Verified student & squad project matching',
+        'Direct collaboration with business founders',
+        'Portfolio-first opportunity discovery',
+      ]}
+    >
+      <div className="space-y-6">
+        {/* Heading */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.05 }}
+          className="space-y-1.5"
+        >
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            Sign in to your account
+          </h1>
+          <p className="text-sm text-slate-500">
+            Welcome back! Please enter your details.
+          </p>
+        </motion.div>
 
+        {/* Active Session Banner */}
         {currentUser && (
-          <div className="mt-3 p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-left flex items-center justify-between">
-            <div className="min-w-0 pr-2">
-              <div className="text-xs font-bold text-indigo-950 truncate">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="p-3.5 bg-blue-50/80 border border-blue-200 rounded-2xl flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 truncate">
                 Signed in as {currentUser.name}
               </div>
-              <div className="text-[11px] text-indigo-700 capitalize">
+              <div className="text-[11px] text-[#1463E8] font-medium capitalize">
                 Role: {currentUser.role}
               </div>
             </div>
             <Link
               to={getDashboardPathForRole(currentUser.role)}
-              className="text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded-lg whitespace-nowrap shadow-2xs"
+              className="text-xs font-semibold text-white bg-gradient-to-r from-[#1463E8] to-indigo-600 hover:from-blue-600 hover:to-indigo-500 px-3.5 py-2 rounded-full whitespace-nowrap shadow-xs transition-all"
             >
-              Go to Workspace →
+              Go to Workspace &rarr;
             </Link>
-          </div>
+          </motion.div>
         )}
-      </div>
 
-      {/* Demo Quick-Login Box }
-      <div className="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 space-y-3">
-        <div className="text-xs font-bold text-indigo-900 flex items-center justify-between">
-          <span>One-Click Test Accounts</span>
-          <span className="text-[10px] text-indigo-600 font-normal">Pre-seeded in MongoDB</span>
-        </div>
-        <div className="grid grid-cols-1 gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('student', 'user-student-1')}
-            className="flex items-center justify-between p-2.5 bg-white hover:bg-slate-50 rounded-xl border border-indigo-200 text-left cursor-pointer transition-colors shadow-2xs"
+        {/* Error Alert Banner */}
+        {errorMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            role="alert"
+            className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-xs text-rose-800"
           >
-            <div className="flex items-center gap-2.5">
-              <UserCheck className="w-4 h-4 text-indigo-600" />
-              <div>
-                <div className="font-bold text-slate-900">Rohan Verma (Student)</div>
-                <div className="text-[11px] text-slate-500">rohan.verma@college.edu</div>
-              </div>
-            </div>
-            <span className="text-[11px] text-indigo-600 font-semibold">Enter →</span>
-          </button>
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="leading-relaxed font-medium">{errorMessage}</div>
+          </motion.div>
+        )}
 
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('business', 'user-business-1')}
-            className="flex items-center justify-between p-2.5 bg-white hover:bg-slate-50 rounded-xl border border-teal-200 text-left cursor-pointer transition-colors shadow-2xs"
+        {/* Login Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Role Selection */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.1 }}
           >
-            <div className="flex items-center gap-2.5">
-              <Briefcase className="w-4 h-4 text-teal-600" />
-              <div>
-                <div className="font-bold text-slate-900">Bangalore TechRetail (Business)</div>
-                <div className="text-[11px] text-slate-500">contact@techretail.in</div>
-              </div>
+            <label className="block text-xs font-semibold text-slate-700 mb-2">
+              Sign In As
+            </label>
+            <div className="grid grid-cols-3 gap-2 p-1 bg-slate-100/90 rounded-xl border border-slate-200/80">
+              {['student', 'business', 'admin'].map((r) => (
+                <button
+                  type="button"
+                  key={r}
+                  onClick={() => {
+                    setRole(r);
+                    setErrorMessage('');
+                  }}
+                  className={`py-2 text-xs font-semibold rounded-lg capitalize transition-all cursor-pointer ${
+                    role === r
+                      ? 'bg-white text-[#1463E8] shadow-xs ring-1 ring-blue-100 font-bold'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
             </div>
-            <span className="text-[11px] text-teal-700 font-semibold">Enter →</span>
-          </button>
+          </motion.div>
 
-          <button
-            type="button"
-            onClick={() => handleQuickLogin('admin', 'user-admin-1')}
-            className="flex items-center justify-between p-2.5 bg-white hover:bg-slate-50 rounded-xl border border-amber-200 text-left cursor-pointer transition-colors shadow-2xs"
+          {/* Email */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.16 }}
           >
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-amber-600" />
-              <div>
-                <div className="font-bold text-slate-900">Platform Admin</div>
-                <div className="text-[11px] text-slate-500">admin@internbridge.in</div>
-              </div>
+            <label htmlFor="login-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Email Address
+            </label>
+            <div className="relative group">
+              <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-[#1463E8] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="login-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={role === 'student' ? 'e.g. rohan.verma@college.edu' : 'e.g. contact@techretail.in'}
+                className="w-full text-sm text-slate-900 placeholder:text-slate-400 pl-10 pr-4 py-2.5 rounded-xl bg-slate-50/70 border border-slate-200 focus:bg-white focus:outline-none focus:border-[#1463E8] focus:ring-4 focus:ring-blue-500/10 transition-all"
+              />
             </div>
-            <span className="text-[11px] text-amber-700 font-semibold">Enter →</span>
-          </button>
-        </div>
-      </div> 
+          </motion.div>
 
-      {/* Error Alert Banner */}
-      {errorMessage && (
-        <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-800 animate-in fade-in">
-          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-          <div className="leading-relaxed">{errorMessage}</div>
-        </div>
-      )}
-
-      {/* Regular Login Form */}
-      <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-        {/* Role Selection */}
-        <div>
-          <label className="block text-xs font-semibold text-slate-800 mb-1.5">Sign In As:</label>
-          <div className="grid grid-cols-3 gap-2">
-            {['student', 'business', 'admin'].map((r) => (
+          {/* Password */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.22 }}
+          >
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="login-password" className="text-xs font-semibold text-slate-700">
+                Password
+              </label>
               <button
                 type="button"
-                key={r}
-                onClick={() => {
-                  setRole(r);
-                  setErrorMessage('');
-                }}
-                className={`py-2 text-xs font-semibold rounded-lg capitalize border transition-colors cursor-pointer ${
-                  role === r
-                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700 font-bold'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
+                onClick={() => setForgotModalOpen(true)}
+                className="text-xs font-semibold text-[#1463E8] hover:text-indigo-700 hover:underline cursor-pointer"
               >
-                {r}
+                Forgot password?
               </button>
-            ))}
-          </div>
-        </div>
+            </div>
+            <div className="relative group">
+              <Lock className="w-4 h-4 text-slate-400 group-focus-within:text-[#1463E8] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full text-sm text-slate-900 placeholder:text-slate-400 pl-10 pr-10 py-2.5 rounded-xl bg-slate-50/70 border border-slate-200 focus:bg-white focus:outline-none focus:border-[#1463E8] focus:ring-4 focus:ring-blue-500/10 transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </motion.div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-800 mb-1">Email Address</label>
-          <div className="relative">
-            <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={role === 'student' ? 'e.g. rohan.verma@college.edu' : 'e.g. contact@techretail.in'}
-              className="w-full text-xs pl-9 pr-3 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-semibold text-slate-800">Password</label>
+          {/* Submit Button */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.28 }}
+            className="pt-1"
+          >
             <button
-              type="button"
-              onClick={() => setForgotModalOpen(true)}
-              className="text-[11px] text-indigo-600 hover:underline cursor-pointer"
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-3 px-6 rounded-full bg-gradient-to-r from-[#1463E8] via-blue-600 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 disabled:opacity-60 text-white text-sm font-semibold shadow-lg shadow-[#1463E8]/25 hover:shadow-xl hover:shadow-[#1463E8]/35 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 cursor-pointer flex items-center justify-center gap-2"
             >
-              Forgot password?
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Sign In to {role.toUpperCase()} Workspace</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
-          </div>
-          <div className="relative">
-            <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-            <input
-              type={showPassword ? 'text' : 'password'}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full text-xs pl-9 pr-9 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
+          </motion.div>
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer flex items-center justify-center gap-2 mt-2"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Authenticating with MongoDB...</span>
-            </>
-          ) : (
-            <>
-              <CheckCircle2 className="w-4 h-4" />
-              <span>Sign In to {role.toUpperCase()} Workspace</span>
-            </>
-          )}
-        </button>
-
-        <div className="text-center text-xs text-slate-500 pt-3 border-t border-slate-100">
-          Don't have an account yet?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:underline">
-            Register here
-          </Link>
-        </div>
-      </form>
+          <div className="text-center text-xs sm:text-sm text-slate-500 pt-4 border-t border-slate-100">
+            Don&apos;t have an account yet?{' '}
+            <Link to="/register" className="font-semibold text-[#1463E8] hover:text-indigo-700 hover:underline">
+              Create an account
+            </Link>
+          </div>
+        </form>
+      </div>
 
       {/* Forgot Password Modal */}
       {forgotModalOpen && (
@@ -293,27 +284,27 @@ export const LoginPage = () => {
         >
           <form onSubmit={handleForgotSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-800 mb-1">Your Email</label>
+              <label className="block text-xs font-semibold text-slate-800 mb-1.5">Your Email</label>
               <input
                 type="email"
                 required
                 value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="w-full text-xs p-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full text-sm p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#1463E8] focus:ring-4 focus:ring-blue-500/10"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-3">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setForgotModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-full cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer"
+                className="px-5 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#1463E8] to-indigo-600 hover:from-blue-600 hover:to-indigo-500 rounded-full cursor-pointer shadow-sm"
               >
                 Send Reset Link
               </button>
@@ -321,6 +312,6 @@ export const LoginPage = () => {
           </form>
         </Modal>
       )}
-    </div>
+    </AuthShell>
   );
 };

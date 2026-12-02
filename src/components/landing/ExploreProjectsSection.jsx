@@ -71,7 +71,7 @@ export const ExploreProjectsSection = () => {
       <section
         id="explore-projects"
         aria-labelledby="explore-projects-heading"
-        className="relative py-20 sm:py-24 lg:py-28 bg-gradient-to-b from-[#F5F9FF] via-[#F9FBFF] to-white text-slate-900 border-b border-blue-100/80 overflow-hidden"
+        className="scroll-mt-24 relative py-20 sm:py-24 lg:py-28 bg-gradient-to-b from-[#F5F9FF] via-[#F9FBFF] to-white text-slate-900 border-b border-blue-100/80 overflow-hidden"
       >
         {/* Subtle Ambient Background Decoration */}
         <div

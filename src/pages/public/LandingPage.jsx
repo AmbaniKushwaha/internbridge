@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Users,
   Briefcase,
@@ -14,6 +14,9 @@ import {
   Code2,
   TrendingUp,
   FolderGit2,
+  Target,
+  Eye,
+  Handshake,
 } from 'lucide-react';
 import { motion, MotionConfig, useInView, useReducedMotion, animate } from 'motion/react';
 import heroStudentsImg from '../../assets/images/hero-students-collaboration.png';
@@ -155,7 +158,24 @@ const AnimatedStatNumber = ({ target, decimals = 0, suffix = '' }) => {
 
 export const LandingPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (location.hash) {
+      const targetId = location.hash.replace(/^#/, '');
+      const timer = setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({
+            behavior: shouldReduceMotion ? 'auto' : 'smooth',
+            block: 'start',
+          });
+        }
+      }, 90);
+      return () => clearTimeout(timer);
+    }
+  }, [location.hash, shouldReduceMotion]);
 
   const heroHeadlineLines = [
     { words: ['Real', 'Work.'], gradient: false },
@@ -501,6 +521,101 @@ export const LandingPage = () => {
 
       {/* Explore Projects Discovery Showcase */}
       <ExploreProjectsSection />
+
+      {/* About InternBridge Section */}
+      <MotionConfig reducedMotion="user">
+        <section
+          id="about"
+          className="scroll-mt-24 py-16 sm:py-20 bg-white border-t border-slate-100"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              className="max-w-3xl mx-auto text-center space-y-3"
+            >
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>About InternBridge</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#172033] tracking-tight">
+                Bridging Campus Talent and Real-World Industry Impact
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                InternBridge is a collaborative project marketplace built to connect ambitious college students with real businesses seeking fresh engineering, design, and digital execution.
+              </p>
+            </motion.div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: 0.05 }}
+                className="rounded-2xl bg-[#F7F9FD] border border-slate-200/80 p-6 sm:p-7 space-y-3"
+              >
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-[#2563EB] flex items-center justify-center">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-[#172033]">Why InternBridge Was Created</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Too many students graduate with theoretical knowledge but struggle to prove real-world readiness, while growing startups and SMEs lack accessible, motivated talent for scoped projects. InternBridge closes that gap with structured, practical project briefs.
+                </p>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: 0.1 }}
+                className="rounded-2xl bg-[#F7F9FD] border border-slate-200/80 p-6 sm:p-7 space-y-3"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-[#4F46E5] flex items-center justify-center">
+                  <Handshake className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-[#172033]">How Students &amp; Businesses Connect</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Businesses publish clear project briefs with deliverables and timelines. Students can apply individually or form multidisciplinary squads, collaborate with teammates, submit proposals, and earn verifiable portfolio proof upon completion.
+                </p>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: 0.15 }}
+                className="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-7 shadow-2xs space-y-3"
+              >
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-[#2563EB] flex items-center justify-center">
+                  <Target className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-[#172033]">Our Mission</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Empower every student to graduate with real industry experience, teamwork confidence, and a portfolio backed by genuine business outcomes rather than generic sample projects.
+                </p>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: 0.2 }}
+                className="rounded-2xl bg-white border border-slate-200/80 p-6 sm:p-7 shadow-2xs space-y-3"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-[#4F46E5] flex items-center justify-center">
+                  <Eye className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-[#172033]">Our Vision</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Become the trusted launchpad where college talent, peer squads, and forward-thinking companies collaborate seamlessly to build meaningful products and launch careers.
+                </p>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+      </MotionConfig>
 
       {/* Join InternBridge Call-to-Action Section */}
       <JoinCtaSection />

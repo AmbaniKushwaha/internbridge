@@ -1,5 +1,6 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
+import { motion, MotionConfig } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { Avatar } from '../ui/Avatar';
 import {
@@ -16,28 +17,31 @@ import {
   ShieldAlert,
   Building,
   LogOut,
+  Layers,
+  Rocket,
 } from 'lucide-react';
 
-export const Sidebar = ({ role }) => {
+export const Sidebar = ({ role, onNavigate }) => {
   const { notifications, currentUser, logout } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const unreadCount = notifications.filter(
-    (n) => !n.isRead && (!currentUser || n.userId === currentUser.id)
+    (n) => !n.isRead && (!currentUser || n.userId === currentUser.id || n.userId === currentUser._id)
   ).length;
 
   const studentLinks = [
-    { to: '/student/dashboard', label: 'Overview', icon: LayoutDashboard },
-    { to: '/projects', label: 'Explore Briefs', icon: Compass },
+    { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/projects', label: 'Explore Projects', icon: Compass },
     { to: '/student/applications', label: 'My Applications', icon: FileText },
-    { to: '/student/teams', label: 'Squads & Teams', icon: Users },
+    { to: '/student/teams', label: 'My Teams', icon: Users },
     { to: '/student/find-teammates', label: 'Find Teammates', icon: UserPlus },
-    { to: '/student/portfolio', label: 'Showcase Portfolio', icon: FolderGit2 },
-    { to: '/student/profile', label: 'Profile Settings', icon: UserCheck },
     { to: '/student/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+    { to: '/student/portfolio', label: 'My Portfolio', icon: FolderGit2 },
+    { to: '/student/profile', label: 'Edit Profile', icon: UserCheck },
   ];
 
   const businessLinks = [
-    { to: '/business/dashboard', label: 'Overview', icon: LayoutDashboard },
+    { to: '/business/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
     { to: '/business/projects/new', label: 'Post New Project', icon: PlusCircle, highlight: true },
     { to: '/business/projects', label: 'Active Projects', icon: Briefcase },
     { to: '/business/profile', label: 'Business Profile', icon: Building },
@@ -45,24 +49,146 @@ export const Sidebar = ({ role }) => {
   ];
 
   const adminLinks = [
-    { to: '/admin/dashboard', label: 'Platform Console', icon: ShieldAlert },
+    { to: '/admin/dashboard', label: 'Platform Console', icon: ShieldAlert, end: true },
     { to: '/projects', label: 'Projects Directory', icon: Compass },
     { to: '/admin/profile', label: 'Admin Profile', icon: UserCheck },
   ];
 
-  const links =
-    role === 'student' ? studentLinks : role === 'business' ? businessLinks : adminLinks;
+  // Student Dark Navy (#172044) Sidebar matching reference
+  if (role === 'student') {
+    return (
+      <aside className="w-full h-full bg-[#172044] text-white flex flex-col shrink-0 select-none overflow-y-auto overscroll-contain border-r border-white/10">
+        {/* Top Brand Logo */}
+        <div className="px-5 h-[70px] flex items-center border-b border-white/10 shrink-0">
+          <Link
+            to="/"
+            onClick={onNavigate}
+            className="inline-flex items-center gap-2.5 group"
+          >
+            <div className="w-8 h-8 rounded-xl bg-[#3048D8] flex items-center justify-center text-white shadow-md shadow-blue-950/40 ring-1 ring-white/20">
+              <Layers className="w-4 h-4 text-white" />
+            </div>
+            <span className="text-lg font-extrabold tracking-tight text-white">
+              Intern<span className="text-blue-300">Bridge</span>
+            </span>
+          </Link>
+        </div>
+
+        {/* Navigation Links */}
+        <MotionConfig reducedMotion="user">
+          <nav className="p-3.5 flex-1 space-y-1">
+            {studentLinks.map((link, idx) => {
+              const Icon = link.icon;
+              const [linkPath, linkQuery] = link.to.split('?');
+              const currentQuery = location.search.replace(/^\?/, '');
+
+              return (
+                <motion.div
+                  key={link.label}
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.2, delay: idx * 0.025 }}
+                >
+                  <NavLink
+                    to={link.to}
+                    end={link.end}
+                    onClick={onNavigate}
+                    className={({ isActive }) => {
+                      const exactActive = linkQuery
+                        ? isActive && currentQuery === linkQuery
+                        : linkPath === '/student/applications' || linkPath === '/student/profile'
+                        ? isActive && currentQuery === ''
+                        : isActive;
+
+                      return `group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ${
+                        exactActive
+                          ? 'bg-[#3048D8] text-white font-semibold shadow-md shadow-blue-950/30'
+                          : 'text-slate-200/90 hover:text-white hover:bg-white/10'
+                      }`;
+                    }}
+                  >
+                    {({ isActive }) => {
+                      const exactActive = linkQuery
+                        ? isActive && currentQuery === linkQuery
+                        : linkPath === '/student/applications' || linkPath === '/student/profile'
+                        ? isActive && currentQuery === ''
+                        : isActive;
+
+                      return (
+                        <>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Icon
+                              className={`w-4 h-4 shrink-0 transition-colors ${
+                                exactActive ? 'text-white' : 'text-blue-200/80 group-hover:text-white'
+                              }`}
+                            />
+                            <span className="truncate">{link.label}</span>
+                          </div>
+
+                          {link.badge !== undefined && link.badge > 0 && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full leading-none">
+                              {link.badge}
+                            </span>
+                          )}
+                        </>
+                      );
+                    }}
+                  </NavLink>
+                </motion.div>
+              );
+            })}
+
+            {/* Logout Link */}
+            <div className="pt-2 mt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  if (onNavigate) onNavigate();
+                  navigate('/', { replace: true });
+                }}
+                className="w-full group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-rose-200/90 hover:text-white hover:bg-rose-500/20 transition-all duration-200 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 shrink-0 text-rose-300 group-hover:text-white transition-colors" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </nav>
+        </MotionConfig>
+
+        {/* Bottom Career-Building Promotional Card */}
+        <div className="p-3.5 shrink-0">
+          <div className="rounded-2xl bg-gradient-to-br from-[#23316B] to-[#3048D8]/80 border border-white/15 p-4 space-y-2.5">
+            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-sky-200">
+              <Rocket className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Boost Your Career</div>
+              <p className="text-[11px] text-blue-100/80 leading-relaxed mt-0.5">
+                Complete your portfolio &amp; apply to real business briefs.
+              </p>
+            </div>
+            <Link
+              to="/projects"
+              onClick={onNavigate}
+              className="block w-full text-center py-2 rounded-xl bg-white text-[#172044] hover:bg-blue-50 text-[11px] font-bold transition-colors"
+            >
+              Browse Briefs
+            </Link>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
+  // Existing Business / Admin Sidebar preserved
+  const links = role === 'business' ? businessLinks : adminLinks;
 
   return (
     <aside className="w-64 bg-white border-r border-slate-200/90 h-[calc(100vh-4rem)] flex flex-col shrink-0 select-none overflow-y-auto overscroll-contain">
-      {/* Navigation Section */}
       <div className="p-4 flex-1 space-y-1">
         <div className="text-[10px] font-bold text-slate-400 tracking-wider uppercase px-3 py-2">
-          {role === 'student'
-            ? 'Student Workspace'
-            : role === 'business'
-            ? 'Business Console'
-            : 'Administration'}
+          {role === 'business' ? 'Business Console' : 'Administration'}
         </div>
 
         {links.map((link) => {
@@ -71,7 +197,8 @@ export const Sidebar = ({ role }) => {
             <NavLink
               key={link.to}
               to={link.to}
-              end={link.to === '/student/dashboard' || link.to === '/business/dashboard'}
+              end={link.end}
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `group relative flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                   isActive
@@ -113,9 +240,12 @@ export const Sidebar = ({ role }) => {
         })}
       </div>
 
-      {/* Role Context Profile snippet at bottom of sidebar */}
       <div className="p-3 m-3 border border-slate-200/80 bg-slate-50/70 rounded-2xl">
-        <NavLink to="/profile" className="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition-opacity cursor-pointer group">
+        <NavLink
+          to="/profile"
+          onClick={onNavigate}
+          className="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition-opacity cursor-pointer group"
+        >
           <Avatar
             src={currentUser?.avatar}
             name={currentUser?.name || 'User'}
@@ -123,7 +253,9 @@ export const Sidebar = ({ role }) => {
             rounded="rounded-lg"
           />
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">{currentUser?.name}</div>
+            <div className="text-xs font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
+              {currentUser?.name}
+            </div>
             <div className="text-[11px] text-slate-500 capitalize truncate">
               {role} Console · Profile
             </div>

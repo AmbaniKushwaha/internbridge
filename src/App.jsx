@@ -45,6 +45,14 @@ function ProfileRedirect() {
   return <Navigate to="/student/profile" replace />;
 }
 
+function ProjectsLayout() {
+  const { currentUser } = useApp();
+  if (currentUser?.role === 'student') {
+    return <DashboardLayout role="student" />;
+  }
+  return <PublicLayout />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -60,13 +68,19 @@ export default function App() {
             }
           />
 
+          {/* Explore Projects & Project Details: uses Student DashboardLayout when logged in as student, PublicLayout otherwise */}
+          <Route element={<ProjectsLayout />}>
+            <Route path="/projects" element={<ExploreProjectsPage />} />
+            <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
+          </Route>
+
+          {/* Standalone Public Student Portfolio (No Top Navbar) */}
+          <Route path="/students/:studentId" element={<StudentProfilePage />} />
+
           {/* Public Routes with PublicLayout - accessible to all (including logged-in users) */}
           <Route element={<PublicLayout />}>
             <Route path="/" element={<LandingPage />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
-            <Route path="/projects" element={<ExploreProjectsPage />} />
-            <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
-            <Route path="/students/:studentId" element={<StudentProfilePage />} />
             <Route path="/teams/:teamId" element={<TeamDetailPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />

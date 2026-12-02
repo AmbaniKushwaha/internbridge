@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { formatINR } from '../../utils/matching';
@@ -31,9 +31,9 @@ import {
 
 const GUEST_LINKS = [
   { to: '/', label: 'Home', icon: Home },
-  { to: '/projects', label: 'Explore Projects', icon: Compass },
-  { to: '/how-it-works', label: 'How It Works', icon: HelpCircle },
-  { to: '/about', label: 'About', icon: Info },
+  { to: '/#explore-projects', label: 'Explore Projects', icon: Compass },
+  { to: '/#how-it-works', label: 'How It Works', icon: HelpCircle },
+  { to: '/#about', label: 'About', icon: Info },
 ];
 
 const ROLE_DESKTOP_LINKS = {
@@ -252,8 +252,31 @@ export const Navbar = () => {
   };
 
   const isActive = (path) => {
-    if (path === '/') return location.pathname === '/';
+    if (path === '/') {
+      return (
+        location.pathname === '/' &&
+        !['#explore-projects', '#how-it-works', '#about'].includes(location.hash)
+      );
+    }
+    if (path.startsWith('/#')) {
+      return location.pathname === '/' && location.hash === path.slice(1);
+    }
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
+
+  const handleNavClick = (to) => {
+    setMobileMenuOpen(false);
+    if (to === '/' && location.pathname === '/') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (to.startsWith('/#') && location.pathname === '/') {
+      const targetId = to.slice(2);
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
   };
 
   const roleBadge = currentUser ? getRoleBadge(currentUser.role) : null;
@@ -264,100 +287,98 @@ export const Navbar = () => {
   const dropdownLinks = currentUser ? ROLE_DROPDOWN_LINKS[currentUser.role] || [] : [];
 
   return (
-    <motion.header
-      ref={headerRef}
-      initial={{ opacity: 0, y: -12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className={`sticky top-0 z-40 w-full border-b transition-all duration-300 backdrop-blur-xl ${
-        isScrolled
-          ? 'bg-white/90 border-indigo-100/90 shadow-[0_8px_30px_rgba(30,41,59,0.06)]'
-          : 'bg-gradient-to-r from-white/85 via-blue-50/40 to-indigo-50/55 border-slate-200/70'
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-3 md:gap-4 h-16 sm:h-[68px]">
-          {/* Left: Brand Logo */}
-          <div className="flex items-center lg:flex-1 min-w-0">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 group select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-xl"
-            >
-              <motion.div
-                whileHover={{ y: -1.5, rotate: -4, scale: 1.05 }}
-                whileTap={{ scale: 0.96 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 20 }}
-                className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-indigo-700 flex items-center justify-center text-white ring-1 ring-inset ring-white/25 shadow-[0_4px_14px_rgba(79,70,229,0.24)] group-hover:shadow-[0_6px_20px_rgba(59,130,246,0.35)] transition-shadow duration-300"
+    <MotionConfig reducedMotion="user">
+      <motion.header
+        ref={headerRef}
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className={`sticky top-0 z-40 w-full border-b border-[#E8EDF5] transition-all duration-300 ${
+          isScrolled
+            ? 'bg-white/95 backdrop-blur-md shadow-[0_8px_28px_rgba(23,32,51,0.07)]'
+            : 'bg-white shadow-[0_2px_14px_rgba(23,32,51,0.03)]'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-3 md:gap-4 h-[76px] md:h-[84px] lg:h-[90px]">
+            {/* Left Section: Brand Logo */}
+            <div className="flex items-center lg:flex-1 min-w-0">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-xl"
               >
-                <Layers className="w-[18px] h-[18px] text-white" />
-              </motion.div>
-              <span className="font-extrabold tracking-tight text-slate-900 text-lg sm:text-xl">
-                Intern
-                <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-                  Bridge
-                </span>
-              </span>
-            </Link>
-          </div>
-
-          {/* Center: Desktop & Tablet Navigation Links */}
-          <nav
-            aria-label="Primary Navigation"
-            className="hidden md:flex items-center justify-center md:gap-4 lg:gap-7 text-[13px] lg:text-sm font-medium text-slate-600"
-          >
-            {desktopLinks.map((item) => {
-              const active = isActive(item.to);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={`relative py-2 whitespace-nowrap flex items-center gap-1.5 transition-colors duration-200 group ${
-                    active ? 'text-indigo-600 font-semibold' : 'text-slate-600 hover:text-slate-950'
-                  }`}
+                <motion.div
+                  whileHover={{ y: -1, scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                  className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] flex items-center justify-center text-white shadow-[0_4px_14px_rgba(37,99,235,0.28)] group-hover:shadow-[0_6px_20px_rgba(79,70,229,0.35)] transition-shadow duration-200"
                 >
-                  {currentUser && (
-                    <Icon
-                      className={`w-3.5 h-3.5 transition-colors duration-200 ${
-                        active ? 'text-indigo-600' : 'text-slate-400 group-hover:text-indigo-500'
-                      }`}
-                    />
-                  )}
-                  <span>{item.label}</span>
+                  <Layers className="w-5 h-5 text-white" />
+                </motion.div>
+                <span className="font-extrabold tracking-tight text-[#172033] text-lg sm:text-xl">
+                  Intern<span className="text-[#2563EB]">Bridge</span>
+                </span>
+              </Link>
+            </div>
 
-                  {/* Active gliding underline */}
-                  {active ? (
-                    <motion.span
-                      layoutId="navbar-active-underline"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full bg-gradient-to-r from-blue-600 to-indigo-600"
-                    />
-                  ) : (
-                    <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-gradient-to-r from-blue-500/70 to-indigo-500/70 scale-x-0 origin-center transition-transform duration-250 ease-out group-hover:scale-x-100" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right: Search, Auth Buttons / User Controls, Mobile Menu Button */}
-          <div className="flex items-center justify-end gap-2 sm:gap-2.5 lg:flex-1 shrink-0">
-            {/* Search Icon Button */}
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.94 }}
-              onClick={handleSearchToggle}
-              aria-label={searchOpen ? 'Close search' : 'Search projects'}
-              aria-expanded={searchOpen}
-              className={`p-2 rounded-full transition-colors duration-200 cursor-pointer ${
-                searchOpen
-                  ? 'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80'
-                  : 'text-slate-500 hover:text-indigo-600 hover:bg-blue-50/80'
-              }`}
+            {/* Center Section: Desktop Navigation Links */}
+            <nav
+              aria-label="Primary Navigation"
+              className="hidden lg:flex items-center justify-center gap-8 text-sm font-medium text-[#64748B]"
             >
-              {searchOpen ? <X className="w-[18px] h-[18px]" /> : <Search className="w-[18px] h-[18px]" />}
-            </motion.button>
+              {desktopLinks.map((item) => {
+                const active = isActive(item.to);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => handleNavClick(item.to)}
+                    className={`relative py-2.5 whitespace-nowrap flex items-center gap-1.5 transition-colors duration-200 group ${
+                      active ? 'text-[#2563EB] font-semibold' : 'text-[#64748B] hover:text-[#172033]'
+                    }`}
+                  >
+                    {currentUser && (
+                      <Icon
+                        className={`w-4 h-4 transition-colors duration-200 ${
+                          active ? 'text-[#2563EB]' : 'text-[#64748B] group-hover:text-[#2563EB]'
+                        }`}
+                      />
+                    )}
+                    <span>{item.label}</span>
+
+                    {active ? (
+                      <motion.span
+                        layoutId="navbar-active-underline"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full bg-gradient-to-r from-[#2563EB] to-[#4F46E5]"
+                      />
+                    ) : (
+                      <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-[#2563EB]/60 scale-x-0 origin-center transition-transform duration-200 ease-out group-hover:scale-x-100" />
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Right Section: Search, Auth Actions / User Controls, Mobile Hamburger */}
+            <div className="flex items-center justify-end gap-2.5 sm:gap-3 lg:flex-1 shrink-0">
+              {/* Search Icon Button */}
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.94 }}
+                onClick={handleSearchToggle}
+                aria-label={searchOpen ? 'Close search' : 'Search projects'}
+                aria-expanded={searchOpen}
+                className={`p-2.5 rounded-full transition-colors duration-200 cursor-pointer ${
+                  searchOpen
+                    ? 'bg-blue-50 text-[#2563EB] ring-1 ring-[#2563EB]/30'
+                    : 'text-[#64748B] hover:text-[#2563EB] hover:bg-[#F4F7FB]'
+                }`}
+              >
+                {searchOpen ? <X className="w-[18px] h-[18px]" /> : <Search className="w-[18px] h-[18px]" />}
+              </motion.button>
 
             {/* Business Quick Action: "+ Post Project" */}
             {currentUser?.role === 'business' && (
@@ -565,31 +586,31 @@ export const Navbar = () => {
                 </div>
               </div>
             ) : (
-              /* Guest Desktop/Tablet Auth Buttons */
-              <div className="hidden md:flex items-center gap-2 lg:gap-2.5">
+              /* Guest Desktop Auth Buttons */
+              <div className="hidden lg:flex items-center gap-2.5">
                 <Link
                   to="/login"
-                  className="rounded-full border border-blue-200/90 bg-white/90 md:px-4 lg:px-5 py-2 text-xs lg:text-sm font-semibold text-blue-700 shadow-2xs transition-all duration-200 hover:border-blue-500 hover:bg-blue-50/80 hover:text-blue-800 active:scale-[0.98] whitespace-nowrap"
+                  className="rounded-full border border-[#2563EB]/30 bg-white px-5 py-2.5 text-sm font-semibold text-[#2563EB] shadow-2xs transition-all duration-200 hover:border-[#2563EB] hover:bg-blue-50/60 hover:text-[#1D4ED8] active:scale-[0.98] whitespace-nowrap"
                 >
                   Login
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-full bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 md:px-4 lg:px-5 py-2 text-xs lg:text-sm font-semibold text-white shadow-md shadow-indigo-500/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/30 hover:from-blue-500 hover:to-indigo-600 active:translate-y-0 active:scale-[0.98] whitespace-nowrap"
+                  className="rounded-full bg-gradient-to-r from-[#2563EB] to-[#4F46E5] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-lg hover:shadow-indigo-600/25 active:translate-y-0 active:scale-[0.98] whitespace-nowrap"
                 >
                   Get Started
                 </Link>
               </div>
             )}
 
-            {/* Animated Mobile Hamburger Button */}
+            {/* Animated Tablet & Mobile Hamburger Button */}
             <button
               type="button"
               onClick={() => {
                 setMobileMenuOpen((prev) => !prev);
                 setSearchOpen(false);
               }}
-              className="md:hidden relative w-10 h-10 flex items-center justify-center text-slate-700 hover:text-indigo-600 hover:bg-blue-50/80 rounded-full cursor-pointer transition-colors"
+              className="lg:hidden relative w-10 h-10 flex items-center justify-center text-[#172033] hover:text-[#2563EB] hover:bg-[#F4F7FB] rounded-full cursor-pointer transition-colors"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
             >
@@ -730,7 +751,7 @@ export const Navbar = () => {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="md:hidden overflow-hidden border-t border-slate-200/80 bg-white/95 backdrop-blur-xl shadow-lg"
+            className="lg:hidden overflow-hidden border-t border-[#E8EDF5] bg-white shadow-lg"
           >
             <div className="px-4 py-5 space-y-4">
               {currentUser && (
@@ -769,33 +790,33 @@ export const Navbar = () => {
                         <Link
                           key={item.to}
                           to={item.to}
-                          onClick={() => setMobileMenuOpen(false)}
+                          onClick={() => handleNavClick(item.to)}
                           className={`px-3.5 py-3 rounded-xl flex items-center justify-between transition-colors ${
                             active
-                              ? 'bg-indigo-50/90 text-indigo-700 font-semibold'
-                              : 'text-slate-700 hover:bg-slate-50 hover:text-indigo-600'
+                              ? 'bg-blue-50 text-[#2563EB] font-semibold'
+                              : 'text-[#172033] hover:bg-[#F4F7FB] hover:text-[#2563EB]'
                           }`}
                         >
                           <span>{item.label}</span>
                           <Icon
-                            className={`w-4 h-4 ${active ? 'text-indigo-600' : 'text-slate-400'}`}
+                            className={`w-4 h-4 ${active ? 'text-[#2563EB]' : 'text-[#64748B]'}`}
                           />
                         </Link>
                       );
                     })}
 
-                    <div className="pt-3 mt-2 border-t border-slate-100 flex flex-col gap-2.5">
+                    <div className="pt-3 mt-2 border-t border-[#E8EDF5] flex flex-col gap-2.5">
                       <Link
                         to="/login"
                         onClick={() => setMobileMenuOpen(false)}
-                        className="w-full text-center py-2.5 rounded-full text-sm font-semibold text-blue-700 border border-blue-200 bg-white hover:bg-blue-50 transition-colors"
+                        className="w-full text-center py-2.5 rounded-full text-sm font-semibold text-[#2563EB] border border-[#2563EB]/30 bg-white hover:bg-blue-50 transition-colors"
                       >
                         Login
                       </Link>
                       <Link
                         to="/register"
                         onClick={() => setMobileMenuOpen(false)}
-                        className="w-full text-center py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 shadow-md shadow-indigo-500/20"
+                        className="w-full text-center py-2.5 rounded-full text-sm font-semibold text-white bg-gradient-to-r from-[#2563EB] to-[#4F46E5] shadow-md shadow-blue-600/20"
                       >
                         Get Started
                       </Link>
@@ -850,6 +871,7 @@ export const Navbar = () => {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.header>
+      </motion.header>
+    </MotionConfig>
   );
 };
