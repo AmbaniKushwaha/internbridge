@@ -33,6 +33,7 @@ import { BusinessProjectsPage } from './pages/business/BusinessProjectsPage';
 import { PostProjectWizard } from './pages/business/PostProjectWizard';
 import { BusinessApplicantsPage } from './pages/business/BusinessApplicantsPage';
 import { BusinessNotificationsPage } from './pages/business/BusinessNotificationsPage';
+import { BusinessProfilePage } from './pages/business/BusinessProfilePage';
 
 // Admin Pages
 import { AdminDashboard } from './pages/admin/AdminDashboard';
@@ -107,6 +108,16 @@ export default function App() {
             <Route index element={<Navigate to="/student/dashboard" replace />} />
           </Route>
 
+          {/* Redesigned Standalone Business Dashboard (Protected for business role) */}
+          <Route
+            path="/business/dashboard"
+            element={
+              <ProtectedRoute allowedRole="business">
+                <BusinessDashboard />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Business Routes - protected for business role only */}
           <Route
             path="/business"
@@ -116,10 +127,10 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route path="dashboard" element={<BusinessDashboard />} />
-            <Route path="profile" element={<UserProfilePage />} />
+            <Route path="profile" element={<BusinessProfilePage />} />
             <Route path="projects" element={<BusinessProjectsPage />} />
             <Route path="projects/new" element={<PostProjectWizard />} />
+            <Route path="applicants" element={<BusinessApplicantsPage />} />
             <Route path="projects/:projectId/applicants" element={<BusinessApplicantsPage />} />
             <Route path="notifications" element={<BusinessNotificationsPage />} />
             <Route index element={<Navigate to="/business/dashboard" replace />} />

@@ -19,6 +19,7 @@ import {
   LogOut,
   Layers,
   Rocket,
+  HelpCircle,
 } from 'lucide-react';
 
 export const Sidebar = ({ role, onNavigate }) => {
@@ -42,10 +43,12 @@ export const Sidebar = ({ role, onNavigate }) => {
 
   const businessLinks = [
     { to: '/business/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/business/projects/new', label: 'Post New Project', icon: PlusCircle, highlight: true },
-    { to: '/business/projects', label: 'Active Projects', icon: Briefcase },
+    { to: '/business/projects/new', label: 'Post New Project', icon: PlusCircle },
+    { to: '/business/projects', label: 'Active Projects', icon: Briefcase, end: true },
+    { to: '/business/applicants', label: 'Applicants', icon: Users, end: true },
     { to: '/business/profile', label: 'Business Profile', icon: Building },
     { to: '/business/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+    { to: '/how-it-works', label: 'Help & Support', icon: HelpCircle },
   ];
 
   const adminLinks = [
@@ -181,8 +184,108 @@ export const Sidebar = ({ role, onNavigate }) => {
     );
   }
 
-  // Existing Business / Admin Sidebar preserved
-  const links = role === 'business' ? businessLinks : adminLinks;
+  // Business Dark Navy (#101B3C) Sidebar matching Business Dashboard
+  if (role === 'business') {
+    return (
+      <aside className="w-full h-full bg-[#101B3C] text-white flex flex-col shrink-0 select-none overflow-y-auto overscroll-contain border-r border-white/10">
+        {/* Top Brand Logo */}
+        <div className="px-5 h-[70px] flex items-center border-b border-white/10 shrink-0">
+          <Link to="/" onClick={onNavigate} className="inline-flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#1769F5] via-[#5942E8] to-[#7138E8] flex items-center justify-center text-white shadow-md shadow-indigo-950/50 ring-1 ring-white/20">
+              <Layers className="w-4 h-4 text-white" />
+            </div>
+            <span className="text-lg font-extrabold tracking-tight text-white">
+              Intern
+              <span className="bg-gradient-to-r from-sky-300 to-violet-300 bg-clip-text text-transparent">
+                Bridge
+              </span>
+            </span>
+          </Link>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="p-3.5 flex-1 space-y-1">
+          {businessLinks.map((link) => {
+            const Icon = link.icon;
+            return (
+              <NavLink
+                key={link.label}
+                to={link.to}
+                end={link.end}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  `group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ${
+                    isActive
+                      ? 'bg-gradient-to-r from-[#1769F5] via-[#3158ED] to-[#7138E8] text-white font-semibold shadow-md shadow-indigo-950/40'
+                      : 'text-slate-200/85 hover:text-white hover:bg-white/10'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? 'text-white' : 'text-blue-200/80 group-hover:text-white'
+                        }`}
+                      />
+                      <span className="truncate">{link.label}</span>
+                    </div>
+
+                    {link.badge !== undefined && link.badge > 0 && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-bold bg-rose-500 text-white rounded-full leading-none">
+                        {link.badge}
+                      </span>
+                    )}
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+
+          <div className="pt-2 mt-2 border-t border-white/10">
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                if (onNavigate) onNavigate();
+                navigate('/', { replace: true });
+              }}
+              className="w-full group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-rose-200/90 hover:text-white hover:bg-rose-500/20 transition-all duration-200 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4 shrink-0 text-rose-300 group-hover:text-white" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </nav>
+
+        {/* Bottom Business CTA Card */}
+        <div className="p-3.5 shrink-0">
+          <div className="rounded-2xl bg-gradient-to-br from-[#192858] via-[#263377] to-[#5942E8]/80 border border-white/15 p-4 space-y-2.5">
+            <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-sky-200">
+              <Rocket className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">Hire Student Squads</div>
+              <p className="text-[11px] text-blue-100/80 leading-relaxed mt-0.5">
+                Launch a scoped brief and review matched college builders.
+              </p>
+            </div>
+            <Link
+              to="/business/projects/new"
+              onClick={onNavigate}
+              className="block w-full text-center py-2 rounded-xl bg-white text-[#101B3C] hover:bg-blue-50 text-[11px] font-bold transition-colors"
+            >
+              Post New Project
+            </Link>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
+  // Existing Admin Sidebar preserved
+  const links = adminLinks;
 
   return (
     <aside className="w-64 bg-white border-r border-slate-200/90 h-[calc(100vh-4rem)] flex flex-col shrink-0 select-none overflow-y-auto overscroll-contain">
