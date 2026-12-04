@@ -258,7 +258,9 @@ export const PostProjectWizard = () => {
         navigate('/business/projects');
       }, 1300);
     } catch (err) {
-      setSubmitError(err?.message || 'Failed to publish project. Please try again.');
+      const msg = err?.message || 'Failed to publish project. Please try again.';
+      setSubmitError(msg);
+      addToast('Publish Failed', msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -696,7 +698,7 @@ export const PostProjectWizard = () => {
                         Collaboration Mode
                       </label>
                       <div className="grid grid-cols-3 gap-2">
-                        {['Remote', 'Hybrid', 'On-site'].map((arr) => (
+                        {['Remote', 'Hybrid', 'In-Person'].map((arr) => (
                           <button
                             type="button"
                             key={arr}

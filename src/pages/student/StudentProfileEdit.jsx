@@ -4,6 +4,7 @@ import { motion, MotionConfig } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { Save, ExternalLink, Github, Linkedin, Globe } from 'lucide-react';
 import { AvatarUpload } from '../../components/ui/AvatarUpload';
+import { CoverUpload } from '../../components/ui/CoverUpload';
 
 const INPUT_CLASS =
   'w-full text-sm text-slate-900 placeholder:text-slate-400 p-2.5 px-3.5 rounded-xl bg-slate-50/70 border border-slate-200 focus:bg-white focus:outline-none focus:border-[#1463E8] focus:ring-4 focus:ring-blue-500/10 transition-all';
@@ -14,6 +15,7 @@ export const StudentProfileEdit = () => {
 
   const [name, setName] = useState(student?.name || '');
   const [avatar, setAvatar] = useState(student?.avatar || '');
+  const [coverImage, setCoverImage] = useState(student?.coverImage || '');
   const [college, setCollege] = useState(student?.college || '');
   const [course, setCourse] = useState(student?.course || '');
   const [graduationYear, setGraduationYear] = useState(student?.graduationYear || 2026);
@@ -31,6 +33,7 @@ export const StudentProfileEdit = () => {
     if (student) {
       setName(student.name || '');
       setAvatar(student.avatar || '');
+      setCoverImage(student.coverImage || '');
       setCollege(student.college || '');
       setCourse(student.course || '');
       setGraduationYear(student.graduationYear || 2026);
@@ -54,6 +57,7 @@ export const StudentProfileEdit = () => {
     updateStudentProfile({
       name,
       avatar,
+      coverImage,
       college,
       course,
       graduationYear: Number(graduationYear),
@@ -100,7 +104,14 @@ export const StudentProfileEdit = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/85 shadow-2xs space-y-7">
-          {/* Profile Picture Upload */}
+          {/* Cover & Profile Picture Upload */}
+          <CoverUpload
+            currentCover={coverImage}
+            onCoverChange={(newUrl) => setCoverImage(newUrl)}
+            label="Cover / Banner Photo"
+            helperText="Displayed behind your profile photo. JPG, PNG, WEBP, or GIF up to 5MB."
+          />
+
           <AvatarUpload
             currentAvatar={avatar}
             name={name || 'Student'}

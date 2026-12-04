@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { useApp } from '../../context/AppContext';
+import { api } from '../../services/api';
 import { formatINR } from '../../utils/matching';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
 import { Modal } from '../../components/common/Modal';
@@ -22,7 +23,28 @@ import {
   AlertCircle,
   Lock,
   Unlock,
+  Edit3,
+  Trash2,
+  Loader2,
+  Plus,
+  X,
 } from 'lucide-react';
+
+const PROJECT_CATEGORIES = [
+  'Website / E-commerce',
+  'Full-Stack Web',
+  'Mobile Application',
+  'Graphic Design & Branding',
+  'Video Editing & Media',
+  'Data & Dashboards',
+  'Automation & Tools',
+  'Content & Marketing',
+];
+
+const PROJECT_STATUSES = ['Open', 'Under Review', 'In Progress', 'Selected', 'Completed', 'Closed'];
+
+const EDIT_INPUT_CLASS =
+  'w-full text-xs text-[#111827] px-3 py-2 rounded-xl bg-[#F7F9FF] border border-slate-200 focus:bg-white focus:outline-none focus:border-[#5942E8] focus:ring-2 focus:ring-indigo-500/10 transition-all';
 
 const STATUS_TABS = [
   { id: 'All', label: 'All Projects' },
@@ -62,8 +84,16 @@ const getStatusBadgeStyle = (status) => {
 };
 
 export const BusinessProjectsPage = () => {
-  const { currentBusiness, businesses, projects, updateProjectStatus, currentUser, refreshData } =
-    useApp();
+  const {
+    currentBusiness,
+    businesses,
+    projects,
+    updateProject,
+    updateProjectStatus,
+    deleteProject,
+    currentUser,
+    refreshData,
+  } = useApp();
   const business = currentBusiness || businesses[0];
 
   const [statusFilter, setStatusFilter] = useState('All');
@@ -72,6 +102,28 @@ export const BusinessProjectsPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [confirmCloseProject, setConfirmCloseProject] = useState(null);
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState(null);
+  const [editingProject, setEditingProject] = useState(null);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    category: 'Website / E-commerce',
+    shortDescription: '',
+    problemGoal: '',
+    expectedResult: '',
+    compensationType: 'Fixed Budget',
+    budgetAmount: 0,
+    durationWeeks: 4,
+    arrangement: 'Remote',
+    applicationDeadline: '',
+    status: 'Open',
+    requiredSkills: [],
+    deliverables: [],
+  });
+  const [skillInput, setSkillInput] = useState('');
+  const [deliverableInput, setDeliverableInput] = useState('');
+  const [editError, setEditError] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState('');
 
@@ -86,6 +138,19 @@ export const BusinessProjectsPage = () => {
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
+
+  useEffect(() => {
+    if (currentUser?.role !== 'business') return;
+    let active = true;
+    api.projects.getMyListed().catch((err) => {
+      if (active && err?.message) {
+        setApiError(err.message);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id, currentUser?.role]);
 
   const myProjects = useMemo(() => {
     return projects.filter(
@@ -165,18 +230,135 @@ export const BusinessProjectsPage = () => {
       });
   }, [myProjects, statusFilter, categoryFilter, searchQuery, sortOrder]);
 
-  const handleToggleStatus = (project) => {
+  const handleToggleStatus = async (project) => {
     if (project.status === 'Closed') {
-      updateProjectStatus(project.id, 'Open');
+      try {
+        await updateProjectStatus(project.id, 'Open');
+      } catch (err) {
+        setApiError(err?.message || 'Unable to re-open project.');
+      }
     } else {
       setConfirmCloseProject(project);
     }
   };
 
-  const handleConfirmClose = () => {
-    if (confirmCloseProject) {
-      updateProjectStatus(confirmCloseProject.id, 'Closed');
+  const handleConfirmClose = async () => {
+    if (!confirmCloseProject) return;
+    try {
+      await updateProjectStatus(confirmCloseProject.id, 'Closed');
       setConfirmCloseProject(null);
+    } catch (err) {
+      setApiError(err?.message || 'Unable to close project.');
+    }
+  };
+
+  const openEditModal = (project) => {
+    setEditError('');
+    setSkillInput('');
+    setDeliverableInput('');
+    setEditForm({
+      title: project.title || '',
+      category: project.category || 'Website / E-commerce',
+      shortDescription: project.shortDescription || '',
+      problemGoal: project.problemGoal || project.fullDescription || '',
+      expectedResult: project.expectedResult || '',
+      compensationType:
+        project.compensationType ||
+        (Number(project.budgetAmount) > 0 ? 'Fixed Budget' : 'Unpaid / Voluntary'),
+      budgetAmount: Number(project.budgetAmount) || 0,
+      durationWeeks: Number(project.durationWeeks) || 4,
+      arrangement: project.arrangement === 'On-site' ? 'In-Person' : project.arrangement || 'Remote',
+      applicationDeadline: project.applicationDeadline || '',
+      status: project.status || 'Open',
+      requiredSkills: Array.isArray(project.requiredSkills) ? [...project.requiredSkills] : [],
+      deliverables: Array.isArray(project.deliverables) ? [...project.deliverables] : [],
+    });
+    setEditingProject(project);
+  };
+
+  const handleAddEditSkill = () => {
+    const val = skillInput.trim();
+    if (!val) return;
+    if (!editForm.requiredSkills.some((s) => s.toLowerCase() === val.toLowerCase())) {
+      setEditForm((prev) => ({ ...prev, requiredSkills: [...prev.requiredSkills, val] }));
+    }
+    setSkillInput('');
+  };
+
+  const handleAddEditDeliverable = () => {
+    const val = deliverableInput.trim();
+    if (!val) return;
+    setEditForm((prev) => ({ ...prev, deliverables: [...prev.deliverables, val] }));
+    setDeliverableInput('');
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editingProject || isSavingEdit) return;
+    setEditError('');
+
+    if (!editForm.title.trim() || editForm.title.trim().length < 3) {
+      setEditError('Project title must be at least 3 characters long.');
+      return;
+    }
+    if (!editForm.shortDescription.trim() || editForm.shortDescription.trim().length < 5) {
+      setEditError('Short description must be at least 5 characters long.');
+      return;
+    }
+    if (!editForm.problemGoal.trim() || editForm.problemGoal.trim().length < 5) {
+      setEditError('Project description / business goal must be at least 5 characters long.');
+      return;
+    }
+    const weeks = Number(editForm.durationWeeks);
+    if (Number.isNaN(weeks) || weeks < 1 || weeks > 52) {
+      setEditError('Duration must be between 1 and 52 weeks.');
+      return;
+    }
+    const budget = editForm.compensationType === 'Unpaid / Voluntary' ? 0 : Number(editForm.budgetAmount);
+    if (Number.isNaN(budget) || budget < 0) {
+      setEditError('Budget amount must be a valid non-negative number.');
+      return;
+    }
+
+    setIsSavingEdit(true);
+    try {
+      await updateProject(editingProject.id, {
+        title: editForm.title.trim(),
+        category: editForm.category,
+        shortDescription: editForm.shortDescription.trim(),
+        problemGoal: editForm.problemGoal.trim(),
+        expectedResult: editForm.expectedResult.trim(),
+        fullDescription: editForm.expectedResult.trim()
+          ? `${editForm.problemGoal.trim()} - ${editForm.expectedResult.trim()}`
+          : editForm.problemGoal.trim(),
+        compensationType: editForm.compensationType,
+        budgetAmount: budget,
+        durationWeeks: weeks,
+        arrangement: editForm.arrangement,
+        applicationDeadline: editForm.applicationDeadline,
+        status: editForm.status,
+        requiredSkills: editForm.requiredSkills,
+        deliverables: editForm.deliverables,
+      });
+      setEditingProject(null);
+    } catch (err) {
+      setEditError(err?.message || 'Failed to update project. Please verify your inputs.');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteProject || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deleteProject(confirmDeleteProject.id);
+      setConfirmDeleteProject(null);
+    } catch (err) {
+      setApiError(err?.message || 'Unable to delete project.');
+      setConfirmDeleteProject(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -606,12 +788,32 @@ export const BusinessProjectsPage = () => {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        onClick={() => openEditModal(project)}
+                        title="Edit project"
+                        className="p-2 rounded-xl border border-slate-200 hover:border-indigo-300 text-[#64748B] hover:text-[#3158ED] cursor-pointer transition-colors"
+                        aria-label={`Edit ${project.title}`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => handleToggleStatus(project)}
                         title={isClosed ? 'Re-open project' : 'Close project'}
                         className="p-2 rounded-xl border border-slate-200 hover:border-slate-300 text-[#64748B] hover:text-[#111827] cursor-pointer transition-colors"
                         aria-label={isClosed ? `Re-open ${project.title}` : `Close ${project.title}`}
                       >
                         {isClosed ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteProject(project)}
+                        title="Delete project"
+                        className="p-2 rounded-xl border border-slate-200 hover:border-rose-300 text-[#64748B] hover:text-rose-600 cursor-pointer transition-colors"
+                        aria-label={`Delete ${project.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
 
                       <Link
@@ -628,6 +830,296 @@ export const BusinessProjectsPage = () => {
             })}
           </div>
         )}
+
+        {/* Edit Project Modal */}
+        <Modal
+          isOpen={!!editingProject}
+          onClose={() => !isSavingEdit && setEditingProject(null)}
+          title="Edit Project Brief"
+          description={editingProject ? `Updating "${editingProject.title}"` : ''}
+        >
+          {editingProject && (
+            <form onSubmit={handleSaveEdit} className="space-y-4 text-xs max-h-[75vh] overflow-y-auto pr-1">
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                  <span>{editError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-semibold text-[#111827] mb-1">
+                  Project Title <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.title}
+                  onChange={(e) => setEditForm((p) => ({ ...p, title: e.target.value }))}
+                  className={EDIT_INPUT_CLASS}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#111827] mb-1">Category</label>
+                  <select
+                    value={editForm.category}
+                    onChange={(e) => setEditForm((p) => ({ ...p, category: e.target.value }))}
+                    className={EDIT_INPUT_CLASS}
+                  >
+                    {!PROJECT_CATEGORIES.includes(editForm.category) && (
+                      <option value={editForm.category}>{editForm.category}</option>
+                    )}
+                    {PROJECT_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#111827] mb-1">Status</label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}
+                    className={EDIT_INPUT_CLASS}
+                  >
+                    {PROJECT_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#111827] mb-1">
+                  Short Summary <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.shortDescription}
+                  onChange={(e) => setEditForm((p) => ({ ...p, shortDescription: e.target.value }))}
+                  className={EDIT_INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#111827] mb-1">
+                  Goals &amp; Full Description <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={editForm.problemGoal}
+                  onChange={(e) => setEditForm((p) => ({ ...p, problemGoal: e.target.value }))}
+                  className={EDIT_INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#111827] mb-1">
+                  Expected Outcome (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editForm.expectedResult}
+                  onChange={(e) => setEditForm((p) => ({ ...p, expectedResult: e.target.value }))}
+                  className={EDIT_INPUT_CLASS}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#111827] mb-1">Compensation</label>
+                  <select
+                    value={editForm.compensationType}
+                    onChange={(e) => setEditForm((p) => ({ ...p, compensationType: e.target.value }))}
+                    className={EDIT_INPUT_CLASS}
+                  >
+                    <option value="Fixed Budget">Fixed Budget</option>
+                    <option value="Negotiable">Negotiable</option>
+                    <option value="Unpaid / Voluntary">Unpaid / Voluntary</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#111827] mb-1">Budget (INR)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    disabled={editForm.compensationType === 'Unpaid / Voluntary'}
+                    value={editForm.compensationType === 'Unpaid / Voluntary' ? 0 : editForm.budgetAmount}
+                    onChange={(e) => setEditForm((p) => ({ ...p, budgetAmount: Number(e.target.value) }))}
+                    className={EDIT_INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#111827] mb-1">Duration (Weeks)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={52}
+                    required
+                    value={editForm.durationWeeks}
+                    onChange={(e) => setEditForm((p) => ({ ...p, durationWeeks: Number(e.target.value) }))}
+                    className={EDIT_INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#111827] mb-1">Arrangement</label>
+                  <select
+                    value={editForm.arrangement}
+                    onChange={(e) => setEditForm((p) => ({ ...p, arrangement: e.target.value }))}
+                    className={EDIT_INPUT_CLASS}
+                  >
+                    <option value="Remote">Remote</option>
+                    <option value="Hybrid">Hybrid</option>
+                    <option value="In-Person">In-Person</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#111827] mb-1">Application Deadline</label>
+                  <input
+                    type="date"
+                    value={editForm.applicationDeadline}
+                    onChange={(e) => setEditForm((p) => ({ ...p, applicationDeadline: e.target.value }))}
+                    className={EDIT_INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {/* Required Skills Editor */}
+              <div className="space-y-1.5">
+                <label className="block font-semibold text-[#111827]">Required Skills</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={skillInput}
+                    onChange={(e) => setSkillInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddEditSkill();
+                      }
+                    }}
+                    placeholder="Add skill..."
+                    className={EDIT_INPUT_CLASS}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddEditSkill}
+                    className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-[#3158ED] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {editForm.requiredSkills.map((sk) => (
+                    <span
+                      key={sk}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-[#5942E8] border border-indigo-200/70 text-[11px] font-semibold"
+                    >
+                      <span>{sk}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditForm((p) => ({
+                            ...p,
+                            requiredSkills: p.requiredSkills.filter((item) => item !== sk),
+                          }))
+                        }
+                        className="hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Deliverables Editor */}
+              <div className="space-y-1.5">
+                <label className="block font-semibold text-[#111827]">Key Deliverables</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={deliverableInput}
+                    onChange={(e) => setDeliverableInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddEditDeliverable();
+                      }
+                    }}
+                    placeholder="Add deliverable item..."
+                    className={EDIT_INPUT_CLASS}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddEditDeliverable}
+                    className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-[#3158ED] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add</span>
+                  </button>
+                </div>
+                <ul className="space-y-1">
+                  {editForm.deliverables.map((del, i) => (
+                    <li
+                      key={`${del}-${i}`}
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#F7F9FF] border border-slate-200/80 text-[11px]"
+                    >
+                      <span className="text-[#111827]">{del}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditForm((p) => ({
+                            ...p,
+                            deliverables: p.deliverables.filter((_, idx) => idx !== i),
+                          }))
+                        }
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={isSavingEdit}
+                  onClick={() => setEditingProject(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#1769F5] to-[#7138E8] text-white font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {isSavingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSavingEdit ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </Modal>
 
         {/* Confirmation Modal for Closing a Project */}
         <Modal
@@ -658,6 +1150,44 @@ export const BusinessProjectsPage = () => {
                   className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#1769F5] to-[#7138E8] text-white font-bold shadow-xs cursor-pointer"
                 >
                   Confirm &amp; Close
+                </button>
+              </div>
+            </div>
+          )}
+        </Modal>
+
+        {/* Confirmation Modal for Deleting a Project */}
+        <Modal
+          isOpen={!!confirmDeleteProject}
+          onClose={() => !isDeleting && setConfirmDeleteProject(null)}
+          title="Delete Project Brief"
+          description={confirmDeleteProject ? `Project: "${confirmDeleteProject.title}"` : ''}
+        >
+          {confirmDeleteProject && (
+            <div className="space-y-4 text-xs">
+              <p className="text-[#64748B] leading-relaxed">
+                Are you sure you want to permanently delete{' '}
+                <strong className="text-[#111827]">{confirmDeleteProject.title}</strong>? This will
+                also remove any associated student applications and cannot be undone.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => setConfirmDeleteProject(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={handleConfirmDelete}
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isDeleting ? 'Deleting...' : 'Delete Permanently'}</span>
                 </button>
               </div>
             </div>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Avatar } from '../../components/ui/Avatar';
 import { AvatarUpload } from '../../components/ui/AvatarUpload';
+import { CoverUpload } from '../../components/ui/CoverUpload';
 import {
   User,
   Mail,
@@ -53,6 +54,7 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
   // Common fields
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('');
+  const [coverImage, setCoverImage] = useState('');
 
   // Student specific fields
   const [college, setCollege] = useState('');
@@ -81,6 +83,7 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
     if (currentUser) {
       setName(currentUser.name || '');
       setAvatar(currentUser.avatar || '');
+      setCoverImage(currentUser.coverImage || '');
     }
 
     if (currentUser?.role === 'student') {
@@ -88,6 +91,7 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
       if (student) {
         setName(student.name || currentUser?.name || '');
         setAvatar(student.avatar || currentUser?.avatar || '');
+        setCoverImage(student.coverImage || currentUser?.coverImage || '');
         setCollege(student.college || '');
         setCourse(student.course || '');
         setGraduationYear(student.graduationYear || 2026);
@@ -107,6 +111,7 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
         setName(business.name || business.companyName || currentUser?.name || '');
         setCompanyName(business.companyName || business.name || currentUser?.name || '');
         setAvatar(business.logo || currentUser?.avatar || '');
+        setCoverImage(business.coverImage || currentUser?.coverImage || '');
         setBusinessType(business.businessType || 'Retail & D2C');
         setDescription(business.description || '');
         setLocation(business.location || 'India');
@@ -183,6 +188,7 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
         await updateStudentProfile({
           name: name.trim(),
           avatar,
+          coverImage,
           college: college.trim(),
           course: course.trim(),
           graduationYear: Number(graduationYear),
@@ -202,6 +208,7 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
           companyName: (companyName || name).trim(),
           avatar,
           logo: avatar,
+          coverImage,
           businessType,
           description: description.trim(),
           location: location.trim(),
@@ -213,6 +220,7 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
         await updateUserProfile({
           name: name.trim(),
           avatar,
+          coverImage,
         });
       }
 
@@ -284,8 +292,25 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
 
       {/* Hero Overview Card */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-        <div className="h-28 sm:h-36 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 relative">
-          <div className="absolute inset-0 bg-black/10 backdrop-blur-[1px]" />
+        <div className="h-32 sm:h-44 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-700 relative group overflow-hidden">
+          {(coverImage || currentUser.coverImage) && (
+            <img
+              src={coverImage || currentUser.coverImage}
+              alt={`${name || currentUser.name} cover banner`}
+              className="w-full h-full object-cover"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+          {!isEditing && (
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="absolute top-3 right-3 px-3 py-1.5 rounded-xl bg-slate-900/55 hover:bg-slate-900/75 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>{(coverImage || currentUser.coverImage) ? 'Change Cover' : 'Add Cover Photo'}</span>
+            </button>
+          )}
         </div>
 
         <div className="px-6 sm:px-8 pb-6 sm:pb-8 relative">
@@ -409,7 +434,14 @@ export const UserProfilePage = ({ defaultEdit = false }) => {
       {isEditing ? (
         /* EDIT MODE FORM */
         <form onSubmit={handleSave} className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/90 shadow-xs space-y-8">
-          {/* Section 1: Avatar Upload */}
+          {/* Section 1: Cover & Profile Photo Uploads */}
+          <CoverUpload
+            currentCover={coverImage}
+            onCoverChange={(newUrl) => setCoverImage(newUrl)}
+            label="Cover / Banner Photo"
+            helperText="Displayed behind your profile photo. JPG, PNG, WEBP, or GIF up to 5MB."
+          />
+
           <AvatarUpload
             currentAvatar={avatar}
             name={name || currentUser.name}

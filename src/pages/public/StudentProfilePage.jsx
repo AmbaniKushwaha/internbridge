@@ -152,14 +152,23 @@ export const StudentProfilePage = () => {
             </Link>
           </div>
 
-          {/* Clean White Profile Hero Card with Subtle Navy/Blue Accent */}
+          {/* Clean White Profile Hero Card with Cover Banner behind Profile Photo */}
           <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#14213D] via-[#2563EB] to-[#0F9D8A]" />
+            <div className="relative h-28 sm:h-40 w-full bg-gradient-to-r from-[#14213D] via-[#2563EB] to-[#0F9D8A] overflow-hidden">
+              {student.coverImage && (
+                <img
+                  src={student.coverImage}
+                  alt={`${student.name} cover banner`}
+                  className="w-full h-full object-cover"
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/30 via-transparent to-transparent" />
+            </div>
 
-            <div className="p-5 sm:p-8 space-y-6">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
-                  <div className="rounded-2xl p-0.5 border border-[#E2E8F0] bg-[#F4F7FB] self-start sm:self-auto shrink-0">
+            <div className="px-5 sm:px-8 pb-5 sm:pb-8 space-y-6">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="flex flex-col sm:flex-row sm:items-end gap-5 min-w-0">
+                  <div className="rounded-2xl p-1 border border-[#E2E8F0] bg-white shadow-md self-start sm:self-auto shrink-0 -mt-12 sm:-mt-14 relative z-10">
                     <Avatar
                       src={student.avatar}
                       name={student.name}

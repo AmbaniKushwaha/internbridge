@@ -4,6 +4,7 @@ import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import { Avatar } from '../../components/ui/Avatar';
 import { AvatarUpload } from '../../components/ui/AvatarUpload';
+import { CoverUpload } from '../../components/ui/CoverUpload';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter';
 import {
   Save,
@@ -73,6 +74,7 @@ export const BusinessProfilePage = () => {
   // Form fields (strictly backed by existing business model)
   const [name, setName] = useState('');
   const [logo, setLogo] = useState('');
+  const [coverImage, setCoverImage] = useState('');
   const [businessType, setBusinessType] = useState('Retail & D2C');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('India');
@@ -84,6 +86,7 @@ export const BusinessProfilePage = () => {
     if (business) {
       setName(business.companyName || business.name || currentUser?.name || '');
       setLogo(business.logo || currentUser?.avatar || '');
+      setCoverImage(business.coverImage || currentUser?.coverImage || '');
       setBusinessType(business.businessType || 'Retail & D2C');
       setDescription(business.description || '');
       setLocation(business.location || 'India');
@@ -137,6 +140,7 @@ export const BusinessProfilePage = () => {
     if (business) {
       setName(business.companyName || business.name || currentUser?.name || '');
       setLogo(business.logo || currentUser?.avatar || '');
+      setCoverImage(business.coverImage || currentUser?.coverImage || '');
       setBusinessType(business.businessType || 'Retail & D2C');
       setDescription(business.description || '');
       setLocation(business.location || 'India');
@@ -180,6 +184,7 @@ export const BusinessProfilePage = () => {
           companyName: name.trim(),
           logo,
           avatar: logo,
+          coverImage,
           businessType,
           description: description.trim(),
           location: location.trim(),
@@ -210,17 +215,33 @@ export const BusinessProfilePage = () => {
         className="max-w-[1440px] mx-auto space-y-6"
       >
         {/* Profile Header Card */}
-        <section className="relative overflow-hidden rounded-2xl bg-white border border-slate-200/85 p-5 sm:p-7 shadow-[0_6px_28px_rgba(16,27,60,0.05)]">
-          {/* Subtle Blue-Purple Gradient Accent */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-gradient-to-br from-[#1769F5]/12 via-[#5942E8]/10 to-[#7138E8]/14 blur-3xl"
-          />
+        <section className="relative overflow-hidden rounded-2xl bg-white border border-slate-200/85 shadow-[0_6px_28px_rgba(16,27,60,0.05)]">
+          {/* Cover / Banner Photo displayed behind profile photo */}
+          <div className="relative h-28 sm:h-40 w-full bg-gradient-to-r from-[#1769F5] via-[#3158ED] to-[#7138E8] group overflow-hidden">
+            {(coverImage || business?.coverImage || currentUser?.coverImage) && (
+              <img
+                src={coverImage || business?.coverImage || currentUser?.coverImage}
+                alt={`${displayName} cover banner`}
+                className="w-full h-full object-cover"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="absolute top-3 right-3 px-3 py-1.5 rounded-xl bg-slate-900/55 hover:bg-slate-900/75 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{(coverImage || business?.coverImage || currentUser?.coverImage) ? 'Change Cover' : 'Add Cover Photo'}</span>
+              </button>
+            )}
+          </div>
 
-          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
-              <div className="relative group self-start sm:self-auto shrink-0">
-                <div className="p-1 rounded-2xl bg-gradient-to-br from-[#1769F5]/20 via-[#5942E8]/20 to-[#7138E8]/20">
+          <div className="relative px-5 sm:px-7 pb-5 sm:pb-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-5 min-w-0">
+              <div className="relative group self-start sm:self-auto shrink-0 -mt-12 sm:-mt-14">
+                <div className="p-1 rounded-2xl bg-white shadow-md ring-1 ring-slate-200/80">
                   <Avatar
                     src={logo || business?.logo || currentUser?.avatar}
                     name={displayName}
@@ -241,7 +262,7 @@ export const BusinessProfilePage = () => {
                 )}
               </div>
 
-              <div className="space-y-1.5 min-w-0">
+              <div className="space-y-1.5 min-w-0 pt-1 sm:pt-3">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/70 text-[11px] font-bold text-[#5942E8]">
                     <Building2 className="w-3 h-3 text-[#1769F5]" />
@@ -387,7 +408,14 @@ export const BusinessProfilePage = () => {
                 </div>
               </div>
 
-              {/* Logo Upload */}
+              {/* Cover & Logo Upload */}
+              <CoverUpload
+                currentCover={coverImage}
+                onCoverChange={(newUrl) => setCoverImage(newUrl)}
+                label="Company Cover / Banner Photo"
+                helperText="Displayed behind your company logo on your profile. JPG, PNG, WEBP, or GIF up to 5MB."
+              />
+
               <AvatarUpload
                 currentAvatar={logo}
                 name={name || 'Company'}

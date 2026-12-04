@@ -232,7 +232,7 @@ export const api = {
     },
   },
 
-  // Media & Avatar Uploads
+  // Media & ImageKit Uploads
   upload: {
     image: async (file) => {
       const formData = new FormData();
@@ -250,6 +250,24 @@ export const api = {
         body: formData,
       });
     },
+    cover: async (file) => {
+      const formData = new FormData();
+      formData.append('cover', file);
+      return apiFetch(`${API_BASE}/upload/cover`, {
+        method: 'POST',
+        body: formData,
+      });
+    },
+    deleteAvatar: async () => {
+      return apiFetch(`${API_BASE}/upload/avatar`, {
+        method: 'DELETE',
+      });
+    },
+    deleteCover: async () => {
+      return apiFetch(`${API_BASE}/upload/cover`, {
+        method: 'DELETE',
+      });
+    },
   },
 
   // Projects
@@ -261,9 +279,18 @@ export const api = {
     getById: async (id) => {
       return apiFetch(`${API_BASE}/projects/${id}`);
     },
+    getMyById: async (id) => {
+      return apiFetch(`${API_BASE}/projects/my/${id}`);
+    },
     create: async (projectData) => {
       return apiFetch(`${API_BASE}/projects`, {
         method: 'POST',
+        body: JSON.stringify(projectData),
+      });
+    },
+    update: async (id, projectData) => {
+      return apiFetch(`${API_BASE}/projects/${id}`, {
+        method: 'PUT',
         body: JSON.stringify(projectData),
       });
     },
@@ -271,6 +298,11 @@ export const api = {
       return apiFetch(`${API_BASE}/projects/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
+      });
+    },
+    delete: async (id) => {
+      return apiFetch(`${API_BASE}/projects/${id}`, {
+        method: 'DELETE',
       });
     },
     getMyListed: async () => {

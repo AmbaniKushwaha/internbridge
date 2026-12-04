@@ -36,15 +36,19 @@ export const normalizeProject = (p) => ({
   category: p.category || 'Website / E-commerce',
   budgetAmount: Number(p.budgetAmount) || 0,
   durationWeeks: Number(p.durationWeeks) || 4,
-  compensationType: p.compensationType || (Number(p.budgetAmount) > 0 ? 'Fixed Stamped Milestone' : 'Unpaid / Voluntary'),
+  compensationType: p.compensationType || (Number(p.budgetAmount) > 0 ? 'Fixed Budget' : 'Unpaid / Voluntary'),
   shortDescription: p.shortDescription || '',
   fullDescription: p.fullDescription || p.shortDescription || '',
+  problemGoal: p.problemGoal || '',
+  expectedResult: p.expectedResult || '',
+  applicationDeadline: p.applicationDeadline || '',
   deliverables: Array.isArray(p.deliverables) ? p.deliverables : [],
   requiredSkills: Array.isArray(p.requiredSkills) ? p.requiredSkills : [],
   arrangement: p.arrangement || 'Remote',
   status: p.status || 'Open',
   applicantCount: Number(p.applicantCount) || 0,
-  businessId: p.business?._id || p.businessId || 'biz-1',
+  businessId: p.business?._id || p.business || p.businessId || 'biz-1',
+  businessUser: p.businessUser?._id || p.businessUser || p.business?.user?._id || p.business?.user || '',
   businessName: p.business?.companyName || p.business?.name || p.businessName || 'Business Client',
   businessLogo: p.business?.user?.avatar || p.businessLogo || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?w=150&auto=format&fit=crop&q=80',
   businessLocation: p.business?.location || p.businessLocation || 'Remote / India',
@@ -59,7 +63,8 @@ export const normalizeStudent = (s) => ({
   userId: s.user?._id || s.user || s.userId,
   name: s.user?.name || s.name || 'Student Freelancer',
   email: s.user?.email || s.email || '',
-  avatar: s.user?.avatar || s.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+  avatar: s.user?.avatar ?? s.avatar ?? '',
+  coverImage: s.user?.coverImage ?? s.coverImage ?? '',
   college: s.college || '',
   course: s.course || '',
   graduationYear: s.graduationYear || 2026,
@@ -152,7 +157,8 @@ export const normalizeBusiness = (b) => ({
   userId: b.user?._id || b.user || b.userId,
   name: b.companyName || b.name || 'Business Client',
   companyName: b.companyName || b.name || 'Business Client',
-  logo: b.user?.avatar || b.logo || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?w=150&auto=format&fit=crop&q=80',
+  logo: b.user?.avatar ?? b.logo ?? '',
+  coverImage: b.user?.coverImage ?? b.coverImage ?? '',
   businessType: b.businessType || 'Retail & D2C',
   description: b.description || '',
   location: b.location || 'India',
@@ -397,6 +403,7 @@ export const AppProvider = ({ children }) => {
             name: u.name,
             role: u.role,
             avatar: u.avatar || '',
+            coverImage: u.coverImage || '',
             createdAt: u.createdAt,
           };
           setCurrentUser(hydrated);
@@ -405,11 +412,20 @@ export const AppProvider = ({ children }) => {
           // Hydrate profile in matching collections
           if (meRes.data.profile) {
             if (u.role === 'student') {
-              const norm = normalizeStudent(meRes.data.profile);
+              const norm = normalizeStudent({ ...meRes.data.profile, user: u });
               setStudents((prev) => [norm, ...prev.filter((s) => s.id !== norm.id && s.userId !== norm.userId && s._id !== norm._id)]);
             } else if (u.role === 'business') {
-              const norm = normalizeBusiness(meRes.data.profile);
+              const norm = normalizeBusiness({ ...meRes.data.profile, user: u });
               setBusinesses((prev) => [norm, ...prev.filter((b) => b.id !== norm.id && b.userId !== norm.userId && b._id !== norm._id)]);
+
+              const myProjRes = await api.projects.getMyListed().catch(() => null);
+              if (myProjRes?.data?.projects) {
+                const ownProjects = myProjRes.data.projects.map(normalizeProject);
+                setProjects((prev) => {
+                  const ownIds = new Set(ownProjects.map((op) => op.id));
+                  return [...ownProjects, ...prev.filter((p) => !ownIds.has(p.id))];
+                });
+              }
             }
           }
 
@@ -468,7 +484,8 @@ export const AppProvider = ({ children }) => {
           email: u.email,
           name: u.name,
           role: u.role,
-          avatar: u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+          avatar: u.avatar || '',
+          coverImage: u.coverImage || '',
           createdAt: u.createdAt,
         };
 
@@ -477,21 +494,21 @@ export const AppProvider = ({ children }) => {
 
         if (authRes.data.profile) {
           if (u.role === 'student') {
-            const norm = normalizeStudent(authRes.data.profile);
+            const norm = normalizeStudent({ ...authRes.data.profile, user: u });
             setStudents((prev) => [norm, ...prev.filter((s) => s.id !== norm.id && s.userId !== norm.userId)]);
           } else {
-            const normBiz = {
-              id: authRes.data.profile._id,
-              _id: authRes.data.profile._id,
-              userId: u._id,
-              name: authRes.data.profile.companyName || u.name,
-              logo: u.avatar,
-              businessType: authRes.data.profile.businessType || 'Retail & D2C',
-              description: authRes.data.profile.description || '',
-              location: authRes.data.profile.location || 'India',
-              contactEmail: u.email,
-            };
+            const normBiz = normalizeBusiness({ ...authRes.data.profile, user: u });
             setBusinesses((prev) => [normBiz, ...prev.filter((b) => b.id !== normBiz.id && b.userId !== normBiz.userId)]);
+
+            api.projects.getMyListed().then((r) => {
+              if (r?.data?.projects) {
+                const ownProjects = r.data.projects.map(normalizeProject);
+                setProjects((prev) => {
+                  const ownIds = new Set(ownProjects.map((op) => op.id));
+                  return [...ownProjects, ...prev.filter((p) => !ownIds.has(p.id))];
+                });
+              }
+            }).catch(() => {});
           }
         }
 
@@ -676,7 +693,8 @@ export const AppProvider = ({ children }) => {
         name: u.name,
         email: u.email,
         role: u.role,
-        avatar: u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+        avatar: u.avatar || '',
+        coverImage: u.coverImage || '',
         createdAt: u.createdAt,
       };
 
@@ -684,7 +702,7 @@ export const AppProvider = ({ children }) => {
       setIsBackendConnected(true);
 
       if (res.data.profile) {
-        const norm = normalizeStudent(res.data.profile);
+        const norm = normalizeStudent({ ...res.data.profile, user: u });
         setStudents((prev) => [norm, ...prev.filter((s) => s.id !== norm.id && s.userId !== norm.userId)]);
       }
 
@@ -718,7 +736,8 @@ export const AppProvider = ({ children }) => {
         name: u.name,
         email: u.email,
         role: u.role,
-        avatar: u.avatar || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?w=150&auto=format&fit=crop&q=80',
+        avatar: u.avatar || '',
+        coverImage: u.coverImage || '',
         createdAt: u.createdAt,
       };
 
@@ -760,30 +779,23 @@ export const AppProvider = ({ children }) => {
       throw new Error('File size exceeds 5MB limit.');
     }
 
-    // 1. Read locally as Base64 for instantaneous UI update / fallback
-    const localDataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-
-    let uploadedUrl = localDataUrl;
-
-    // 2. Upload to backend API
+    // Upload strictly to ImageKit via backend API (never store files locally or as base64 in DB)
+    let uploadedUrl = '';
     try {
       const res = await api.upload.avatar(file);
-      if (res?.data?.avatar) {
-        uploadedUrl = res.data.avatar;
+      uploadedUrl = res?.data?.avatar || res?.data?.url || '';
+      if (!uploadedUrl) {
+        throw new Error('ImageKit upload did not return a valid image URL.');
       }
     } catch (err) {
-      console.warn('Backend avatar upload fallback to local image:', err.message);
+      addToast('Upload Failed', err?.message || 'Unable to upload profile photo to ImageKit.', 'error');
+      throw err;
     }
 
-    // 3. Update current user state
+    // Update current user state
     setCurrentUser((prev) => (prev ? { ...prev, avatar: uploadedUrl } : null));
 
-    // 4. Update student or business state across all matching IDs
+    // Update student or business state across all matching IDs
     if (currentUser?.role === 'student' || currentStudent) {
       setStudents((prev) =>
         prev.map((s) =>
@@ -805,7 +817,6 @@ export const AppProvider = ({ children }) => {
           ),
         }))
       );
-      api.students.updateProfile({ avatar: uploadedUrl }).catch(() => {});
     } else if (currentUser?.role === 'business' || currentBusiness) {
       setBusinesses((prev) =>
         prev.map((b) =>
@@ -824,28 +835,118 @@ export const AppProvider = ({ children }) => {
             : p
         )
       );
-      api.businesses.updateProfile({ avatar: uploadedUrl, logo: uploadedUrl }).catch(() => {});
     }
 
-    addToast('Picture Uploaded', 'Your profile picture has been updated.');
+    addToast('Picture Uploaded', 'Your profile photo was uploaded to ImageKit and saved.');
     return uploadedUrl;
+  };
+
+  const uploadCoverImage = async (file) => {
+    if (!file) return null;
+
+    if (file.size > 5 * 1024 * 1024) {
+      addToast('File too large', 'Cover photo must be under 5MB.', 'error');
+      throw new Error('File size exceeds 5MB limit.');
+    }
+
+    let uploadedUrl = '';
+    try {
+      const res = await api.upload.cover(file);
+      uploadedUrl = res?.data?.coverImage || res?.data?.url || '';
+      if (!uploadedUrl) {
+        throw new Error('ImageKit upload did not return a valid cover URL.');
+      }
+    } catch (err) {
+      addToast('Cover Upload Failed', err?.message || 'Unable to upload cover photo to ImageKit.', 'error');
+      throw err;
+    }
+
+    setCurrentUser((prev) => (prev ? { ...prev, coverImage: uploadedUrl } : null));
+
+    if (currentUser?.role === 'student' || currentStudent) {
+      setStudents((prev) =>
+        prev.map((s) =>
+          s.id === currentStudent?.id ||
+          s._id === currentStudent?.id ||
+          s.userId === currentUser?.id ||
+          s.userId === currentUser?._id
+            ? { ...s, coverImage: uploadedUrl }
+            : s
+        )
+      );
+    } else if (currentUser?.role === 'business' || currentBusiness) {
+      setBusinesses((prev) =>
+        prev.map((b) =>
+          b.id === currentBusiness?.id ||
+          b._id === currentBusiness?.id ||
+          b.userId === currentUser?.id ||
+          b.userId === currentUser?._id
+            ? { ...b, coverImage: uploadedUrl }
+            : b
+        )
+      );
+    }
+
+    addToast('Cover Photo Uploaded', 'Your cover banner was uploaded to ImageKit and saved.');
+    return uploadedUrl;
+  };
+
+  const removeAvatar = async () => {
+    try {
+      await api.upload.deleteAvatar();
+      setCurrentUser((prev) => (prev ? { ...prev, avatar: '' } : null));
+      if (currentUser?.role === 'student' || currentStudent) {
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === currentStudent?.id || s.userId === currentUser?.id ? { ...s, avatar: '' } : s
+          )
+        );
+      } else if (currentUser?.role === 'business' || currentBusiness) {
+        setBusinesses((prev) =>
+          prev.map((b) =>
+            b.id === currentBusiness?.id || b.userId === currentUser?.id ? { ...b, logo: '' } : b
+          )
+        );
+      }
+      addToast('Picture Removed', 'Profile photo removed.', 'info');
+    } catch (err) {
+      addToast('Remove Failed', err?.message || 'Could not remove profile photo.', 'error');
+      throw err;
+    }
+  };
+
+  const removeCoverImage = async () => {
+    try {
+      await api.upload.deleteCover();
+      setCurrentUser((prev) => (prev ? { ...prev, coverImage: '' } : null));
+      if (currentUser?.role === 'student' || currentStudent) {
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === currentStudent?.id || s.userId === currentUser?.id ? { ...s, coverImage: '' } : s
+          )
+        );
+      } else if (currentUser?.role === 'business' || currentBusiness) {
+        setBusinesses((prev) =>
+          prev.map((b) =>
+            b.id === currentBusiness?.id || b.userId === currentUser?.id ? { ...b, coverImage: '' } : b
+          )
+        );
+      }
+      addToast('Cover Removed', 'Cover photo removed.', 'info');
+    } catch (err) {
+      addToast('Remove Failed', err?.message || 'Could not remove cover photo.', 'error');
+      throw err;
+    }
   };
 
   const updateStudentProfile = async (data) => {
     const student = currentStudent || students[0];
     if (!student) return;
 
-    let backendRes = null;
-    try {
-      backendRes = await api.students.updateProfile(data);
-    } catch (err) {
-      console.warn('Backend profile update note:', err.message);
-      if (err.message && !err.message.includes('fetch')) {
-        addToast('Update Notice', err.message, 'warning');
-      }
-    }
+    const backendRes = await api.students.updateProfile(data);
 
     const newAvatar = backendRes?.data?.user?.avatar !== undefined ? backendRes.data.user.avatar : data.avatar;
+    const newCover = backendRes?.data?.user?.coverImage !== undefined ? backendRes.data.user.coverImage : data.coverImage;
     const newName = backendRes?.data?.user?.name || data.name;
 
     setStudents((prev) =>
@@ -855,6 +956,7 @@ export const AppProvider = ({ children }) => {
             ...s,
             ...data,
             avatar: newAvatar !== undefined ? newAvatar : s.avatar,
+            coverImage: newCover !== undefined ? newCover : s.coverImage,
             name: newName || s.name,
           };
         }
@@ -869,6 +971,7 @@ export const AppProvider = ({ children }) => {
               ...prev,
               ...(newName ? { name: newName } : {}),
               ...(newAvatar !== undefined ? { avatar: newAvatar } : {}),
+              ...(newCover !== undefined ? { coverImage: newCover } : {}),
             }
           : null
       );
@@ -900,19 +1003,14 @@ export const AppProvider = ({ children }) => {
     const biz = currentBusiness || businesses[0];
     if (!biz) return;
 
-    let backendRes = null;
-    try {
-      backendRes = await api.businesses.updateProfile(data);
-    } catch (err) {
-      console.warn('Backend business profile update note:', err.message);
-      if (err.message && !err.message.includes('fetch')) {
-        addToast('Update Notice', err.message, 'warning');
-      }
-    }
+    const backendRes = await api.businesses.updateProfile(data);
 
     const newLogo = backendRes?.data?.user?.avatar !== undefined
       ? backendRes.data.user.avatar
       : (data.logo !== undefined ? data.logo : data.avatar);
+    const newCover = backendRes?.data?.user?.coverImage !== undefined
+      ? backendRes.data.user.coverImage
+      : data.coverImage;
     const newName = backendRes?.data?.business?.companyName || data.companyName || data.name;
 
     setBusinesses((prev) =>
@@ -924,6 +1022,7 @@ export const AppProvider = ({ children }) => {
               name: newName || b.name,
               companyName: newName || b.companyName,
               logo: newLogo !== undefined ? newLogo : b.logo,
+              coverImage: newCover !== undefined ? newCover : b.coverImage,
             }
           : b
       )
@@ -936,6 +1035,7 @@ export const AppProvider = ({ children }) => {
               ...prev,
               ...(newName ? { name: newName } : {}),
               ...(newLogo !== undefined ? { avatar: newLogo } : {}),
+              ...(newCover !== undefined ? { coverImage: newCover } : {}),
             }
           : null
       );
@@ -1073,69 +1173,108 @@ export const AppProvider = ({ children }) => {
 
   const createProject = async (projectData) => {
     const biz = currentBusiness || businesses[0];
-    let createdBackendProject = null;
 
-    try {
-      const res = await api.projects.create({
-        title: projectData.title,
-        category: projectData.category,
-        budgetAmount: projectData.budgetAmount || 0,
-        durationWeeks: projectData.durationWeeks || 4,
-        shortDescription: projectData.shortDescription || '',
-        fullDescription: projectData.problemGoal
-          ? `${projectData.problemGoal} - ${projectData.expectedResult || ''}`
-          : projectData.fullDescription || projectData.shortDescription,
-        deliverables: projectData.deliverables || [],
-        requiredSkills: projectData.requiredSkills || [],
-        arrangement: projectData.arrangement || 'Remote',
-      });
-      if (res?.data?.project) {
-        createdBackendProject = normalizeProject(res.data.project);
-      }
-    } catch (err) {
-      console.warn('Backend project creation fallback:', err.message);
+    const res = await api.projects.create({
+      title: projectData.title,
+      category: projectData.category,
+      budgetAmount: projectData.budgetAmount || 0,
+      durationWeeks: projectData.durationWeeks || 4,
+      shortDescription: projectData.shortDescription || '',
+      fullDescription: projectData.problemGoal
+        ? `${projectData.problemGoal}${projectData.expectedResult ? ` - ${projectData.expectedResult}` : ''}`
+        : projectData.fullDescription || projectData.shortDescription,
+      problemGoal: projectData.problemGoal || '',
+      expectedResult: projectData.expectedResult || '',
+      compensationType: projectData.compensationType || (Number(projectData.budgetAmount) > 0 ? 'Fixed Budget' : 'Unpaid / Voluntary'),
+      applicationDeadline: projectData.applicationDeadline || '',
+      deliverables: projectData.deliverables || [],
+      requiredSkills: projectData.requiredSkills || [],
+      arrangement: projectData.arrangement || 'Remote',
+    });
+
+    if (!res?.data?.project) {
+      throw new Error('Failed to create project on server.');
     }
 
-    const newProject = createdBackendProject || {
-      id: `proj-${Date.now()}`,
-      businessId: biz.id,
-      businessName: biz.name,
-      businessLogo: biz.logo,
-      businessLocation: biz.location,
-      ...projectData,
-      status: 'Open',
-      createdAt: new Date().toISOString(),
-      applicantCount: 0,
-    };
-
+    const newProject = normalizeProject(res.data.project);
     setProjects((prev) => [newProject, ...prev]);
 
-    // Send notification
-    const newNotif = {
-      id: `notif-${Date.now()}`,
-      userId: 'user-student-1',
-      title: 'New Project Matching Skills',
-      message: `${biz.name} posted "${newProject.title}" in ${newProject.category}.`,
-      type: 'project',
-      link: `/projects/${newProject.id}`,
-      createdAt: new Date().toISOString(),
-      isRead: false,
-    };
-    setNotifications((prev) => [newNotif, ...prev]);
+    // Send notification in local state for demo convenience
+    if (biz) {
+      const newNotif = {
+        id: `notif-${Date.now()}`,
+        userId: 'user-student-1',
+        title: 'New Project Matching Skills',
+        message: `${biz.name} posted "${newProject.title}" in ${newProject.category}.`,
+        type: 'project',
+        link: `/projects/${newProject.id}`,
+        createdAt: new Date().toISOString(),
+        isRead: false,
+      };
+      setNotifications((prev) => [newNotif, ...prev]);
+    }
 
     addToast('Project Published!', `"${newProject.title}" is now open for student applications.`);
     return newProject;
   };
 
-  const updateProjectStatus = async (projectId, status) => {
-    if (/^[0-9a-fA-F]{24}$/.test(projectId)) {
-      api.projects.updateStatus(projectId, status).catch(() => {});
+  const updateProject = async (projectId, projectData) => {
+    try {
+      const res = await api.projects.update(projectId, projectData);
+      if (!res?.data?.project) {
+        throw new Error('Server did not return updated project details.');
+      }
+      const updated = normalizeProject(res.data.project);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId || p._id === projectId ? updated : p))
+      );
+      addToast('Project Updated', `"${updated.title}" changes have been saved.`);
+      return updated;
+    } catch (err) {
+      addToast('Update Failed', err?.message || 'Unable to update project.', 'error');
+      throw err;
     }
+  };
 
-    setProjects((prev) =>
-      prev.map((p) => (p.id === projectId || p._id === projectId ? { ...p, status } : p))
-    );
-    addToast('Project Status Updated', `Project status changed to ${status}.`);
+  const updateProjectStatus = async (projectId, status) => {
+    try {
+      if (/^[0-9a-fA-F]{24}$/.test(projectId)) {
+        const res = await api.projects.updateStatus(projectId, status);
+        if (res?.data?.project) {
+          const updated = normalizeProject(res.data.project);
+          setProjects((prev) =>
+            prev.map((p) => (p.id === projectId || p._id === projectId ? updated : p))
+          );
+          addToast('Project Status Updated', `Project status changed to ${status}.`);
+          return updated;
+        }
+      }
+
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId || p._id === projectId ? { ...p, status } : p))
+      );
+      addToast('Project Status Updated', `Project status changed to ${status}.`);
+      return true;
+    } catch (err) {
+      addToast('Status Update Failed', err?.message || 'Unable to update project status.', 'error');
+      throw err;
+    }
+  };
+
+  const deleteProject = async (projectId) => {
+    try {
+      if (/^[0-9a-fA-F]{24}$/.test(projectId)) {
+        await api.projects.delete(projectId);
+      }
+
+      setProjects((prev) => prev.filter((p) => p.id !== projectId && p._id !== projectId));
+      setApplications((prev) => prev.filter((a) => a.projectId !== projectId));
+      addToast('Project Deleted', 'The project brief has been permanently deleted.', 'info');
+      return true;
+    } catch (err) {
+      addToast('Delete Failed', err?.message || 'Unable to delete project.', 'error');
+      throw err;
+    }
   };
 
   const toggleSaveProject = (projectId) => {
@@ -1658,12 +1797,17 @@ export const AppProvider = ({ children }) => {
         updateBusinessProfile,
         updateUserProfile,
         uploadAvatar,
+        uploadCoverImage,
+        removeAvatar,
+        removeCoverImage,
         addPortfolioItem,
         updatePortfolioItem,
         deletePortfolioItem,
         refreshData: syncWithBackend,
         createProject,
+        updateProject,
         updateProjectStatus,
+        deleteProject,
         toggleSaveProject,
         applyToProject,
         updateApplicationStatus,

@@ -211,16 +211,12 @@ export const StudentPortfolioPage = () => {
         setImageUrl(uploadedUrl);
         return;
       }
-      throw new Error('No upload URL returned');
-    } catch {
-      // Fallback to local FileReader preview if offline/demo mode
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setImageUrl(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+      throw new Error('No upload URL returned from ImageKit');
+    } catch (err) {
+      setFormErrors((prev) => ({
+        ...prev,
+        imageUrl: err?.message || 'Failed to upload image to ImageKit. Please try again.',
+      }));
     } finally {
       setIsUploadingImage(false);
     }

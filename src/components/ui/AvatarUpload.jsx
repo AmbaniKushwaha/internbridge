@@ -8,6 +8,7 @@ import {
   Link as LinkIcon,
   Check,
   Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -43,9 +44,10 @@ export const AvatarUpload = ({
   helperText = 'JPG, PNG, WEBP, or GIF. Maximum 5MB.',
   role = 'student',
 }) => {
-  const { uploadAvatar, addToast } = useApp();
+  const { uploadAvatar, removeAvatar, addToast } = useApp();
   const [localPreview, setLocalPreview] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [showPresets, setShowPresets] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -63,37 +65,40 @@ export const AvatarUpload = ({
 
   const handleFileProcess = async (file) => {
     if (!file) return;
+    setUploadError('');
 
     if (!file.type.startsWith('image/')) {
-      addToast('Invalid file format', 'Please select an image file (PNG, JPG, WEBP, GIF).', 'error');
+      const msg = 'Please select an image file (PNG, JPG, WEBP, GIF).';
+      setUploadError(msg);
+      addToast('Invalid file format', msg, 'error');
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      addToast('File too large', 'Please choose an image under 5MB.', 'error');
+      const msg = 'Please choose an image under 5MB.';
+      setUploadError(msg);
+      addToast('File too large', msg, 'error');
       return;
     }
 
-    // 1. Instant local preview for immediate responsive feedback
+    // 1. Instant local preview while ImageKit upload runs
     const previewBlob = URL.createObjectURL(file);
     setLocalPreview(previewBlob);
 
-    // 2. Upload to server
+    // 2. Upload strictly to ImageKit via backend API (never store local files or base64 in DB)
     try {
       setIsUploading(true);
       const serverUrl = await uploadAvatar(file);
       if (serverUrl && onAvatarChange) {
         onAvatarChange(serverUrl);
       }
+      setLocalPreview('');
     } catch (err) {
-      console.warn('Backend avatar upload notice:', err.message);
-      // Fallback: Read as base64 data URL so user doesn't lose image
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (onAvatarChange) onAvatarChange(reader.result);
-      };
-      reader.readAsDataURL(file);
+      const msg = err?.message || 'Failed to upload photo to ImageKit. Please try again.';
+      setUploadError(msg);
+      setLocalPreview('');
     } finally {
+      URL.revokeObjectURL(previewBlob);
       setIsUploading(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -127,15 +132,23 @@ export const AvatarUpload = ({
     }
   };
 
-  const handleRemove = () => {
+  const handleRemove = async () => {
+    setUploadError('');
     setLocalPreview('');
-    if (onAvatarChange) {
-      onAvatarChange('');
+    try {
+      setIsUploading(true);
+      await removeAvatar();
+      if (onAvatarChange) {
+        onAvatarChange('');
+      }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    } catch (err) {
+      setUploadError(err?.message || 'Unable to remove profile photo.');
+    } finally {
+      setIsUploading(false);
     }
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-    addToast('Picture Removed', 'Reverted to default monogram avatar.', 'info');
   };
 
   const handleApplyPreset = (url) => {
@@ -215,7 +228,7 @@ export const AvatarUpload = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/png, image/jpeg, image/jpg, image/webp, image/gif, image/svg+xml"
+                accept="image/png, image/jpeg, image/jpg, image/webp, image/gif"
                 onChange={handleFileSelect}
                 className="hidden"
               />
@@ -272,6 +285,13 @@ export const AvatarUpload = ({
             <p className="text-[11px] text-slate-500">
               Drag and drop your image directly here, or click <strong className="text-slate-700 font-semibold">Upload Photo</strong> to browse your files.
             </p>
+
+            {uploadError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] flex items-center gap-2 text-left">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                <span>{uploadError}</span>
+              </div>
+            )}
 
             {/* Custom URL Input */}
             {showUrlInput && (

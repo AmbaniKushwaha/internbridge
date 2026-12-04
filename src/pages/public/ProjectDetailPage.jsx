@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion, MotionConfig } from 'motion/react';
-import { useApp } from '../../context/AppContext';
+import { useApp, normalizeProject } from '../../context/AppContext';
+import { api } from '../../services/api';
 import { formatINR } from '../../utils/matching';
 import {
   ArrowLeft,
@@ -39,8 +40,38 @@ export const ProjectDetailPage = () => {
   } = useApp();
 
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
+  const [fetchedProject, setFetchedProject] = useState(null);
+  const [accessDeniedError, setAccessDeniedError] = useState('');
 
-  const project = projects.find((p) => p.id === projectId || p._id === projectId);
+  const stateProject = projects.find((p) => p.id === projectId || p._id === projectId);
+  const project = fetchedProject || stateProject;
+
+  useEffect(() => {
+    let active = true;
+    setAccessDeniedError('');
+    setFetchedProject(null);
+
+    if (projectId && /^[0-9a-fA-F]{24}$/.test(projectId)) {
+      api.projects
+        .getById(projectId)
+        .then((res) => {
+          if (active && res?.data?.project) {
+            setFetchedProject(normalizeProject(res.data.project));
+          }
+        })
+        .catch((err) => {
+          if (active && err?.status === 403) {
+            setAccessDeniedError(
+              err.message || 'Access denied. Businesses can only view or manage their own projects.'
+            );
+          }
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [projectId, currentUser?.id, currentUser?.role]);
+
   const business = project
     ? businesses.find(
         (b) =>
@@ -51,6 +82,24 @@ export const ProjectDetailPage = () => {
     : null;
 
   const isStudentWorkspace = currentUser?.role === 'student';
+
+  if (accessDeniedError) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-4">
+        <div className="bg-white rounded-2xl border border-rose-200 p-10 shadow-2xs space-y-4">
+          <h2 className="text-xl font-bold text-[#172044]">Access Restricted</h2>
+          <p className="text-xs sm:text-sm text-rose-700">{accessDeniedError}</p>
+          <Link
+            to="/business/projects"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#3048D8] hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to My Projects</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (!project) {
     return (
@@ -370,7 +419,10 @@ export const ProjectDetailPage = () => {
 
               {/* Action Controls */}
               {currentUser?.role === 'business' ? (
-                project.businessId === currentBusiness?.id || project.businessId === currentUser.id ? (
+                project.businessId === currentBusiness?.id ||
+                project.businessId === currentBusiness?._id ||
+                project.businessId === currentUser.id ||
+                project.businessUser === currentUser.id ? (
                   <div className="space-y-2.5">
                     <Link
                       to={`/business/projects/${project.id}/applicants`}
