@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion, MotionConfig, useReducedMotion } from 'motion/react';
-import { Layers, Sparkles, Users, Briefcase, GraduationCap } from 'lucide-react';
+import { Layers, Sparkles, Users, Briefcase, GraduationCap, FolderGit2 } from 'lucide-react';
 
 export const AuthShell = ({
   badgeText,
@@ -90,7 +90,7 @@ export const AuthShell = ({
                     fill="none"
                   >
                     <path
-                      d="M120 90 L46 42 M120 90 L194 42 M120 90 L186 142"
+                      d="M120 90 L46 42 M120 90 L194 42 M120 90 L54 142 M120 90 L186 142"
                       stroke="rgba(255,255,255,0.32)"
                       strokeWidth="1.5"
                       strokeDasharray="4 4"
@@ -119,6 +119,16 @@ export const AuthShell = ({
                   >
                     <Users className="w-3.5 h-3.5 text-sky-200" />
                     <span>Squads</span>
+                  </motion.div>
+
+                  <motion.div
+                    animate={!shouldReduceMotion ? { y: [3, -3, 3] } : undefined}
+                    transition={{ duration: 4.9, repeat: Infinity, ease: 'easeInOut', delay: 0.45 }}
+                    className="absolute bottom-1 left-2 px-3 py-1.5 rounded-xl bg-white/15 backdrop-blur-md border border-white/25 text-xs font-semibold flex items-center gap-1.5 shadow-md"
+                    title="Real-World Work"
+                  >
+                    <FolderGit2 className="w-3.5 h-3.5 text-sky-200" />
+                    <span>Projects</span>
                   </motion.div>
 
                   <motion.div
