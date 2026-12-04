@@ -428,4 +428,11 @@ export const api = {
       });
     },
   },
+
+  // Public Platform Statistics
+  stats: {
+    getPublic: async () => {
+      return apiFetch(`${API_BASE}/stats`);
+    },
+  },
 };

@@ -6,9 +6,6 @@ import {
   ArrowRight,
   Sparkles,
   GraduationCap,
-  PlayCircle,
-  Rocket,
-  CheckCircle2,
   Building2,
   Star,
   Code2,
@@ -20,48 +17,16 @@ import {
 } from 'lucide-react';
 import { motion, MotionConfig, useInView, useReducedMotion, animate } from 'motion/react';
 import heroStudentsImg from '../../assets/images/hero-students-collaboration.png';
+import { api } from '../../services/api';
 import { HowItWorksSection } from '../../components/landing/HowItWorksSection';
 import { ExploreProjectsSection } from '../../components/landing/ExploreProjectsSection';
 import { JoinCtaSection } from '../../components/landing/JoinCtaSection';
 
-const HERO_STATS = [
-  { id: 'projects', icon: Briefcase, target: 500, decimals: 0, suffix: '+', label: 'Projects' },
-  { id: 'students', icon: Users, target: 10000, decimals: 0, suffix: '+', label: 'Students' },
-  { id: 'businesses', icon: Building2, target: 300, decimals: 0, suffix: '+', label: 'Businesses' },
-  { id: 'rating', icon: Star, target: 4.8, decimals: 1, suffix: '/5', label: 'User Rating' },
-];
-
-const HERO_FLOATING_CARDS = [
-  {
-    id: 'real-projects',
-    icon: Rocket,
-    title: 'Real Projects',
-    subtitle: 'Work on the business problems.',
-    positionClass: 'md:absolute md:-top-5 md:right-4 lg:-top-6 lg:right-8 z-20',
-    floatY: [-5, 5, -5],
-    duration: 4.6,
-    delay: 0.25,
-  },
-  {
-    id: 'build-team',
-    icon: Users,
-    title: 'Build Your Team',
-    subtitle: 'Find like-minded learners.',
-    positionClass: 'md:absolute md:top-[56%] md:-left-4 lg:-left-8 z-20',
-    floatY: [5, -5, 5],
-    duration: 5.2,
-    delay: 0.4,
-  },
-  {
-    id: 'get-experience',
-    icon: CheckCircle2,
-    title: 'Get Experience',
-    subtitle: 'Add real projects to your resume.',
-    positionClass: 'md:absolute md:-bottom-5 md:right-4 lg:-bottom-6 lg:right-6 z-20',
-    floatY: [-4, 6, -4],
-    duration: 4.9,
-    delay: 0.55,
-  },
+const HERO_STAT_ITEMS = [
+  { id: 'projects', icon: Briefcase, key: 'projects', decimals: 0, suffix: '', label: 'Projects' },
+  { id: 'students', icon: Users, key: 'students', decimals: 0, suffix: '', label: 'Students' },
+  { id: 'businesses', icon: Building2, key: 'businesses', decimals: 0, suffix: '', label: 'Businesses' },
+  { id: 'rating', icon: Star, staticTarget: 4.8, decimals: 1, suffix: '/5', label: 'User Rating' },
 ];
 
 const WHY_INTERNBRIDGE_FEATURES = [
@@ -160,6 +125,40 @@ export const LandingPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
+  const [heroStats, setHeroStats] = useState({ projects: 0, students: 0, businesses: 0 });
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [statsError, setStatsError] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchHeroStats = async () => {
+      try {
+        setStatsLoading(true);
+        setStatsError(false);
+        const res = await api.stats.getPublic();
+        const data = res?.data;
+        if (isMounted && data) {
+          setHeroStats({
+            projects: Number.isFinite(Number(data.projects)) ? Number(data.projects) : 0,
+            students: Number.isFinite(Number(data.students)) ? Number(data.students) : 0,
+            businesses: Number.isFinite(Number(data.businesses)) ? Number(data.businesses) : 0,
+          });
+        }
+      } catch {
+        if (isMounted) {
+          setStatsError(true);
+        }
+      } finally {
+        if (isMounted) {
+          setStatsLoading(false);
+        }
+      }
+    };
+    fetchHeroStats();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (location.hash) {
@@ -185,46 +184,31 @@ export const LandingPage = () => {
 
   return (
     <div className="bg-white text-slate-900 selection:bg-[#1463E8] selection:text-white">
-      {/* Premium SaaS Hero Section */}
+      {/* Hero Section */}
       <MotionConfig reducedMotion="user">
         <motion.section
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="relative pt-10 pb-14 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20 bg-gradient-to-br from-[#F4F8FF] via-[#F9FBFF] to-[#EAF1FF] text-slate-900 overflow-hidden border-b border-blue-100/80"
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          className="relative pt-8 pb-10 sm:pt-10 sm:pb-12 lg:pt-[clamp(2rem,3.5vh,3.25rem)] lg:pb-[clamp(2.25rem,4vh,3.75rem)] bg-[#F7F9FF] text-[#101B3C] overflow-hidden"
         >
-          {/* Ambient Organic Background Shapes */}
-          <motion.div
+          {/* Subtle Ambient Background Wash */}
+          <div
             aria-hidden="true"
-            animate={!shouldReduceMotion ? { y: [0, -10, 0], x: [0, 6, 0] } : undefined}
-            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute -top-24 -right-20 w-[560px] h-[560px] rounded-full bg-gradient-to-br from-[#1463E8]/15 via-blue-200/35 to-indigo-200/30 blur-3xl pointer-events-none"
+            className="absolute -top-32 -right-24 w-[680px] h-[680px] rounded-full bg-[radial-gradient(circle_at_center,rgba(23,105,245,0.10)_0%,rgba(49,88,237,0.04)_48%,transparent_72%)] pointer-events-none"
           />
-          <motion.div
+          <div
             aria-hidden="true"
-            animate={!shouldReduceMotion ? { y: [0, 10, 0], x: [0, -6, 0] } : undefined}
-            transition={{ duration: 9.5, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute -bottom-24 left-1/4 w-[460px] h-[300px] rounded-full bg-gradient-to-tr from-blue-100/60 via-indigo-100/40 to-sky-100/40 blur-3xl pointer-events-none"
+            className="absolute -bottom-32 -left-24 w-[520px] h-[420px] rounded-full bg-[radial-gradient(circle_at_center,rgba(23,105,245,0.07)_0%,transparent_70%)] pointer-events-none"
           />
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            {/* Two-Column Main Hero Content (~42% text / ~58% image on desktop) */}
-            <div className="grid grid-cols-1 lg:grid-cols-[42fr_58fr] gap-10 lg:gap-8 xl:gap-12 items-center">
-              {/* Left Column */}
-              <div className="space-y-5 sm:space-y-6 text-left">
-                {/* Badge */}
-                <motion.div
-                  initial={{ opacity: 0, y: -14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-blue-200/80 shadow-xs text-xs font-semibold text-slate-700"
-                >
-                  <GraduationCap className="w-4 h-4 text-[#1463E8] shrink-0" />
-                  <span>Student &bull; Business &bull; Real Impact</span>
-                </motion.div>
-
-                {/* Staggered Word Headline */}
-                <h1 className="text-4xl sm:text-5xl lg:text-[3.25rem] xl:text-[3.85rem] font-extrabold tracking-tight leading-[1.06] text-slate-900">
+          <div className="w-full max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-10 xl:px-12 relative z-10">
+            {/* Fluid Two-Column Hero Layout (~42–44% text / ~56–58% visual on laptop & desktop) */}
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(380px,0.88fr)_minmax(480px,1.12fr)] xl:grid-cols-[minmax(440px,0.84fr)_minmax(560px,1.16fr)] gap-8 sm:gap-10 lg:gap-8 xl:gap-12 items-center">
+              {/* Left Column: Headline, Supporting Copy, CTAs */}
+              <div className="space-y-5 sm:space-y-6 text-left min-w-0">
+                {/* Headline */}
+                <h1 className="text-[clamp(2.2rem,3.9vw,3.75rem)] sm:text-[2.85rem] lg:text-[clamp(2.55rem,3.9vw,3.75rem)] font-extrabold tracking-[-0.025em] leading-[1.07] text-[#101B3C]">
                   {heroHeadlineLines.map((line, lineIdx) => (
                     <span key={lineIdx} className="block">
                       {line.words.map((word, wordIdx) => {
@@ -232,16 +216,16 @@ export const LandingPage = () => {
                         return (
                           <motion.span
                             key={`${lineIdx}-${word}`}
-                            initial={{ opacity: 0, y: 18 }}
+                            initial={{ opacity: 0, y: 16 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{
-                              duration: 0.5,
-                              delay: 0.08 + globalIdx * 0.06,
+                              duration: 0.48,
+                              delay: 0.06 + globalIdx * 0.055,
                               ease: [0.22, 1, 0.36, 1],
                             }}
-                            className={`inline-block mr-[0.26em] last:mr-0 ${
+                            className={`inline-block mr-[0.25em] last:mr-0 ${
                               line.gradient
-                                ? 'bg-gradient-to-r from-[#1463E8] via-blue-600 to-indigo-600 bg-clip-text text-transparent'
+                                ? 'bg-gradient-to-r from-[#1769F5] to-[#3158ED] bg-clip-text text-transparent'
                                 : ''
                             }`}
                           >
@@ -253,27 +237,27 @@ export const LandingPage = () => {
                   ))}
                 </h1>
 
-                {/* Description */}
+                {/* Supporting Paragraph */}
                 <motion.p
-                  initial={{ opacity: 0, y: 16 }}
+                  initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.55, delay: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                  className="text-base sm:text-[17px] text-slate-600 leading-relaxed max-w-lg font-normal"
+                  transition={{ duration: 0.5, delay: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                  className="text-[clamp(0.95rem,1.15vw,1.08rem)] text-[#475569] leading-relaxed max-w-[470px] font-normal"
                 >
                   InternBridge connects students with real-world projects from businesses, helping you build skills, gain experience and make a difference — together.
                 </motion.p>
 
-                {/* CTA Buttons */}
+                {/* CTA Button: Desktop -> Explore Projects | Mobile/Tablet -> Get Started */}
                 <motion.div
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.55, delay: 0.48, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex flex-wrap items-center gap-3.5 pt-1"
+                  transition={{ duration: 0.5, delay: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                  className="pt-1"
                 >
                   <button
                     type="button"
-                    onClick={() => navigate('/projects')}
-                    className="px-6 py-3.5 rounded-full bg-gradient-to-r from-[#1463E8] via-blue-600 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 text-white text-sm font-semibold inline-flex items-center gap-2.5 shadow-lg shadow-[#1463E8]/25 hover:shadow-xl hover:shadow-[#1463E8]/35 transition-all duration-200 cursor-pointer hover:scale-[1.03] active:scale-[0.98]"
+                    onClick={() => navigate('/login')}
+                    className="hidden lg:inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#1769F5] to-[#3158ED] hover:from-[#1258D4] hover:to-[#2748D6] text-white text-sm font-semibold shadow-[0_10px_24px_-6px_rgba(23,105,245,0.45)] hover:shadow-[0_14px_28px_-6px_rgba(23,105,245,0.55)] transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
                   >
                     <span>Explore Projects</span>
                     <ArrowRight className="w-4 h-4" />
@@ -281,142 +265,109 @@ export const LandingPage = () => {
 
                   <button
                     type="button"
-                    onClick={() => navigate('/how-it-works')}
-                    className="px-6 py-3.5 rounded-full bg-white/95 hover:bg-blue-50/80 text-slate-800 border border-blue-200/90 hover:border-[#1463E8] text-sm font-semibold inline-flex items-center gap-2 shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer hover:scale-[1.03] active:scale-[0.98]"
+                    onClick={() => navigate('/login')}
+                    className="inline-flex lg:hidden items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-gradient-to-r from-[#1769F5] to-[#3158ED] hover:from-[#1258D4] hover:to-[#2748D6] text-white text-sm sm:text-base font-semibold shadow-[0_10px_24px_-6px_rgba(23,105,245,0.45)] hover:shadow-[0_14px_28px_-6px_rgba(23,105,245,0.55)] transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
                   >
-                    <PlayCircle className="w-4 h-4 text-[#1463E8]" />
-                    <span>How It Works</span>
+                    <span>Get Started</span>
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                 </motion.div>
               </div>
 
-              {/* Right Column: Curved Organic Blue Backdrop + Students Photo + Floating Glass Cards */}
-              <div className="relative lg:pl-4 py-2 sm:py-4">
-                <div className="relative mx-auto w-full max-w-xl lg:max-w-none">
-                  {/* Organic Curved Blue Shapes Behind Image */}
-                  <motion.div
+              {/* Right Column: Seamless Organic Background Integration + Students Visual */}
+              <div className="relative flex items-center justify-center lg:justify-end min-w-0">
+                <div className="relative w-full max-w-[600px] sm:max-w-[640px] lg:max-w-none mx-auto">
+                  {/* Soft Organic Ambient Blue Shapes Behind Visual */}
+                  <svg
                     aria-hidden="true"
-                    animate={
-                      !shouldReduceMotion
-                        ? { y: [0, -8, 0], rotate: [0, 2, 0] }
-                        : undefined
-                    }
-                    transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-                    className="absolute -inset-3 sm:-inset-5 rounded-[44%_56%_58%_42%/46%_42%_58%_54%] bg-gradient-to-tr from-[#1463E8]/22 via-blue-300/35 to-indigo-300/30 blur-xl pointer-events-none"
-                  />
-                  <motion.div
-                    aria-hidden="true"
-                    animate={
-                      !shouldReduceMotion
-                        ? { y: [0, 7, 0], rotate: [0, -1.5, 0] }
-                        : undefined
-                    }
-                    transition={{ duration: 6.2, repeat: Infinity, ease: 'easeInOut' }}
-                    className="absolute -top-3 right-6 w-4/5 h-4/5 rounded-[52%_48%_40%_60%/55%_45%_55%_45%] bg-gradient-to-bl from-[#1463E8]/18 via-sky-200/45 to-indigo-100/40 pointer-events-none"
-                  />
-
-                  {/* Main Students Collaboration Image */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.94 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.7, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    className="relative z-10 rounded-3xl overflow-hidden bg-white shadow-[0_24px_60px_-15px_rgba(20,99,232,0.20)] ring-1 ring-blue-100/90"
+                    viewBox="0 0 760 540"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="absolute -inset-x-6 -inset-y-6 w-[110%] h-[112%] pointer-events-none select-none"
                   >
-                    <div className="relative w-full aspect-[16/9]">
-                      <img
-                        src={heroStudentsImg}
-                        alt="Four college students collaborating around a laptop on InternBridge"
-                        className="w-full h-full object-cover object-[50%_28%] select-none"
-                        loading="eager"
-                        decoding="async"
-                      />
-                      {/* Soft bottom edge blend matching light hero aesthetic */}
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white/35 to-transparent pointer-events-none"
-                      />
-                    </div>
-                  </motion.div>
+                    <path
+                      d="M150 96C236 22 398 14 514 68C632 122 728 214 708 334C688 454 544 510 388 504C232 498 86 430 62 316C38 202 64 170 150 96Z"
+                      fill="#DCE8FF"
+                      fillOpacity="0.45"
+                    />
+                    <path
+                      d="M236 68C346 28 492 52 598 134C704 216 716 348 634 426C552 504 378 494 258 438C138 382 126 108 236 68Z"
+                      fill="url(#heroOrganicBlue)"
+                      fillOpacity="0.14"
+                    />
+                    <circle cx="92" cy="148" r="24" fill="#1769F5" fillOpacity="0.08" />
+                    <circle cx="688" cy="408" r="18" fill="#3158ED" fillOpacity="0.10" />
+                    <defs>
+                      <linearGradient id="heroOrganicBlue" x1="180" y1="60" x2="650" y2="460" gradientUnits="userSpaceOnUse">
+                        <stop stopColor="#1769F5" />
+                        <stop offset="1" stopColor="#3158ED" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
 
-                  {/* Floating Glassmorphism Cards: Floating around image on md+, clean grid below on mobile */}
-                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 md:mt-0 md:block">
-                    {HERO_FLOATING_CARDS.map((card) => {
-                      const CardIcon = card.icon;
-                      return (
-                        <motion.div
-                          key={card.id}
-                          initial={{ opacity: 0, y: 14, scale: 0.95 }}
-                          animate={
-                            !shouldReduceMotion
-                              ? {
-                                  opacity: 1,
-                                  scale: 1,
-                                  y: card.floatY,
-                                }
-                              : { opacity: 1, y: 0, scale: 1 }
-                          }
-                          transition={{
-                            opacity: { duration: 0.45, delay: card.delay },
-                            scale: { duration: 0.45, delay: card.delay },
-                            y: !shouldReduceMotion
-                              ? {
-                                  duration: card.duration,
-                                  repeat: Infinity,
-                                  ease: 'easeInOut',
-                                  delay: card.delay,
-                                }
-                              : { duration: 0.45, delay: card.delay },
-                          }}
-                          className={`${card.positionClass} flex items-center gap-2.5 md:gap-2.5 lg:gap-3 px-3.5 py-2.5 md:px-3 md:py-2 lg:px-4 lg:py-2.5 rounded-2xl bg-white/85 backdrop-blur-md border border-white/95 shadow-[0_12px_30px_rgba(15,23,42,0.09)] ring-1 ring-blue-100/70 md:max-w-[215px] lg:max-w-[245px]`}
-                        >
-                          <div className="w-8 h-8 lg:w-9 lg:h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#1463E8] shrink-0">
-                            <CardIcon className="w-4 h-4 lg:w-[18px] lg:h-[18px]" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-xs lg:text-[13px] font-bold text-slate-900 leading-tight truncate">
-                              {card.title}
-                            </div>
-                            <div className="text-[11px] lg:text-xs text-slate-500 leading-snug mt-0.5">
-                              {card.subtitle}
-                            </div>
-                          </div>
-                        </motion.div>
-                      );
-                    })}
-                  </div>
+                  {/* Seamless Edge-Blended Students Collaboration Visual (No Card/Border/Shadow) */}
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.65, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative z-10 w-full aspect-[16/9]"
+                  >
+                    <img
+                      src={heroStudentsImg}
+                      alt="Four college students collaborating around a laptop on InternBridge"
+                      className="w-full h-full object-cover object-[50%_24%] select-none"
+                      style={{
+                        maskImage:
+                          'radial-gradient(ellipse 50% 49% at 50% 50%, rgba(0,0,0,1) 52%, rgba(0,0,0,0.85) 68%, rgba(0,0,0,0.35) 84%, rgba(0,0,0,0) 99%)',
+                        WebkitMaskImage:
+                          'radial-gradient(ellipse 50% 49% at 50% 50%, rgba(0,0,0,1) 52%, rgba(0,0,0,0.85) 68%, rgba(0,0,0,0.35) 84%, rgba(0,0,0,0) 99%)',
+                      }}
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </motion.div>
                 </div>
               </div>
             </div>
 
-            {/* Statistics Row: 4 horizontal stats with subtle vertical separators (2x2 on mobile) */}
+            {/* Bottom Statistics Row */}
             <motion.div
-              initial={{ opacity: 0, y: 18 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-10 lg:mt-12 pt-7 border-t border-blue-200/60"
+              transition={{ duration: 0.5, delay: 0.48, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-6 sm:mt-8 lg:mt-[clamp(1.5rem,3vh,2.5rem)] pt-5 border-t border-blue-200/50"
             >
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-y-5 gap-x-4 md:gap-0 md:divide-x md:divide-blue-200/70 max-w-4xl">
-                {HERO_STATS.map((stat, idx) => {
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-4 gap-x-4 sm:gap-0 sm:divide-x sm:divide-blue-200/70 max-w-3xl">
+                {HERO_STAT_ITEMS.map((stat, idx) => {
                   const StatIcon = stat.icon;
+                  const isDynamic = Boolean(stat.key);
+                  const targetValue = isDynamic ? heroStats[stat.key] : stat.staticTarget;
                   return (
                     <div
                       key={stat.id}
                       className={`flex items-center gap-3 ${
-                        idx === 0 ? 'md:pr-6' : 'md:px-6'
+                        idx === 0 ? 'sm:pr-6' : 'sm:px-6'
                       }`}
                     >
-                      <div className="w-10 h-10 rounded-xl bg-white/90 border border-blue-100 shadow-2xs flex items-center justify-center text-[#1463E8] shrink-0">
-                        <StatIcon className="w-[18px] h-[18px]" />
-                      </div>
+                      <StatIcon className="w-5 h-5 sm:w-[22px] sm:h-[22px] text-[#1769F5] shrink-0" />
                       <div className="min-w-0">
-                        <div className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
-                          <AnimatedStatNumber
-                            target={stat.target}
-                            decimals={stat.decimals}
-                            suffix={stat.suffix}
-                          />
+                        <div className="text-lg sm:text-xl font-extrabold text-[#101B3C] leading-tight">
+                          {isDynamic && statsLoading ? (
+                            <span
+                              aria-label={`Loading ${stat.label}`}
+                              className="inline-block h-6 w-12 rounded bg-blue-100/80 animate-pulse align-middle"
+                            />
+                          ) : isDynamic && statsError ? (
+                            <span className="tabular-nums text-slate-400">&mdash;</span>
+                          ) : (
+                            <AnimatedStatNumber
+                              target={targetValue}
+                              decimals={stat.decimals}
+                              suffix={stat.suffix}
+                            />
+                          )}
                         </div>
-                        <div className="text-xs font-medium text-slate-500 truncate">
+                        <div className="text-xs font-medium text-[#475569] truncate">
                           {stat.label}
                         </div>
                       </div>
