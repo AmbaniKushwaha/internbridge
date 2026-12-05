@@ -218,6 +218,12 @@ export const api = {
         body: JSON.stringify(userData),
       });
     },
+    changePassword: async (currentPassword, newPassword) => {
+      return apiFetch(`${API_BASE}/auth/change-password`, {
+        method: 'PUT',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+    },
     logout: async () => {
       cancelAutoRefresh();
       try {

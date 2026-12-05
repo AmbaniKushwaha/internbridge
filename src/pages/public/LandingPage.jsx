@@ -318,9 +318,9 @@ export const LandingPage = () => {
                       className="w-full h-full object-cover object-[50%_24%] select-none"
                       style={{
                         maskImage:
-                          'radial-gradient(ellipse 50% 49% at 50% 50%, rgba(0,0,0,1) 52%, rgba(0,0,0,0.85) 68%, rgba(0,0,0,0.35) 84%, rgba(0,0,0,0) 99%)',
+                          'radial-gradient(ellipse 84% 78% at 50% 50%, rgba(0,0,0,1) 50%, rgba(0,0,0,0.8) 65%, rgba(0,0,0,0.28) 82%, rgba(0,0,0,0) 94%)',
                         WebkitMaskImage:
-                          'radial-gradient(ellipse 50% 49% at 50% 50%, rgba(0,0,0,1) 52%, rgba(0,0,0,0.85) 68%, rgba(0,0,0,0.35) 84%, rgba(0,0,0,0) 99%)',
+                          'radial-gradient(ellipse 84% 78% at 50% 50%, rgba(0,0,0,1) 50%, rgba(0,0,0,0.8) 65%, rgba(0,0,0,0.28) 82%, rgba(0,0,0,0) 94%)',
                       }}
                       loading="eager"
                       decoding="async"

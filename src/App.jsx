@@ -26,6 +26,7 @@ import { StudentTeamsPage } from './pages/student/StudentTeamsPage';
 import { CreateTeamPage } from './pages/student/CreateTeamPage';
 import { FindTeammatesPage } from './pages/student/FindTeammatesPage';
 import { StudentNotificationsPage } from './pages/student/StudentNotificationsPage';
+import { StudentSettingsPage } from './pages/student/StudentSettingsPage';
 
 // Business Pages
 import { BusinessDashboard } from './pages/business/BusinessDashboard';
@@ -105,6 +106,7 @@ export default function App() {
             <Route path="teams/:teamId" element={<TeamDetailPage />} />
             <Route path="find-teammates" element={<FindTeammatesPage />} />
             <Route path="notifications" element={<StudentNotificationsPage />} />
+            <Route path="settings" element={<StudentSettingsPage />} />
             <Route index element={<Navigate to="/student/dashboard" replace />} />
           </Route>
 

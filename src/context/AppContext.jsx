@@ -78,6 +78,7 @@ export const normalizeStudent = (s) => ({
   githubUrl: s.githubUrl || '',
   linkedinUrl: s.linkedinUrl || '',
   websiteUrl: s.websiteUrl || '',
+  coverImage: s.coverImage || '',
   completedProjectsCount: Number(s.completedProjectsCount) || 0,
   portfolioItems: (s.portfolioItems || []).map((item) => ({
     id: item._id || item.id,

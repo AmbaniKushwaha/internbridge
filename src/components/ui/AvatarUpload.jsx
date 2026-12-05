@@ -186,21 +186,17 @@ export const AvatarUpload = ({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`p-4 sm:p-5 rounded-2xl border-2 transition-all ${
-          isDragging
-            ? 'border-indigo-500 bg-indigo-50/50 scale-[1.01]'
-            : 'border-slate-200/90 bg-slate-50/40 hover:bg-slate-50/70'
-        }`}
+        className={`transition-all ${isDragging ? 'opacity-80 scale-[1.01]' : ''}`}
       >
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-          {/* Avatar Preview with Camera badge */}
+          {/* Circular Avatar Preview with Camera overlay */}
           <div className="relative group shrink-0">
             <Avatar
               src={activeAvatar}
               name={name}
               size="2xl"
-              rounded="rounded-2xl"
-              className="ring-4 ring-white shadow-md"
+              rounded="rounded-full"
+              className="w-24 h-24 sm:w-28 sm:h-28 object-cover"
             />
 
             {/* Hover overlay trigger */}
@@ -209,14 +205,14 @@ export const AvatarUpload = ({
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
               aria-label="Change photo"
-              className="absolute inset-0 rounded-2xl bg-slate-900/40 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer backdrop-blur-[2px]"
+              className="absolute inset-0 rounded-full bg-slate-900/40 text-white flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer backdrop-blur-[2px]"
             >
               <Camera className="w-5 h-5 mb-0.5" />
               <span className="text-[10px] font-bold">Change</span>
             </button>
 
             {isUploading && (
-              <div className="absolute inset-0 rounded-2xl bg-indigo-900/60 text-white flex items-center justify-center backdrop-blur-xs">
+              <div className="absolute inset-0 rounded-full bg-indigo-900/60 text-white flex items-center justify-center backdrop-blur-xs">
                 <Loader2 className="w-6 h-6 animate-spin text-white" />
               </div>
             )}

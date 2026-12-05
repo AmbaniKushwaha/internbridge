@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, MotionConfig, useReducedMotion } from 'motion/react';
+import { motion, MotionConfig } from 'motion/react';
 import { useApp } from '../../context/AppContext';
 import {
   Compass,
@@ -9,15 +9,11 @@ import {
   CheckCircle2,
   Award,
   ArrowRight,
-  Code2,
-  Cpu,
-  Layers,
   Rocket,
   Trophy,
   Clock,
   Users,
 } from 'lucide-react';
-import heroStudentsImg from '../../assets/images/hero-students-collaboration.png';
 
 const getStatusBadgeClasses = (status) => {
   switch (status) {
@@ -35,7 +31,6 @@ const getStatusBadgeClasses = (status) => {
 export const StudentDashboard = () => {
   const { currentUser, currentStudent, projects, applications, teams, students } = useApp();
   const navigate = useNavigate();
-  const shouldReduceMotion = useReducedMotion();
 
   const student = currentStudent || students[0];
 
@@ -142,83 +137,43 @@ export const StudentDashboard = () => {
         className="space-y-5"
       >
         {/* Welcome Banner */}
-        <div className="relative rounded-2xl bg-gradient-to-r from-[#3048D8] via-blue-600 to-indigo-500 text-white p-5 sm:p-6 lg:p-7 shadow-[0_14px_36px_-12px_rgba(48,72,216,0.35)] overflow-hidden">
+        <div className="relative rounded-2xl bg-gradient-to-r from-[#3048D8] via-blue-600 to-indigo-600 text-white p-5 sm:p-6 shadow-[0_14px_36px_-12px_rgba(48,72,216,0.32)] overflow-hidden">
           <div
             aria-hidden="true"
             className="absolute -top-20 -right-16 w-72 h-72 rounded-full bg-white/10 blur-3xl pointer-events-none"
           />
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            <div className="lg:col-span-7 space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-semibold text-blue-50">
-                <span>Student Dashboard</span>
-              </div>
-
-              <h1 className="text-2xl sm:text-[1.75rem] lg:text-[2rem] font-extrabold tracking-tight leading-tight">
-                Welcome back, {firstName}!
-              </h1>
-
-              {(student.course || student.college) && (
-                <div className="text-xs sm:text-[13px] font-medium text-blue-100/90">
-                  {student.course}
-                  {student.course && student.college ? ' · ' : ''}
-                  {student.college}
-                </div>
-              )}
-
-              <p className="text-sm sm:text-[15px] text-blue-100/95 max-w-xl leading-relaxed">
-                Explore real-world business projects, collaborate with talented student squads, and build verified portfolio experience.
-              </p>
-
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => navigate('/projects')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-blue-50 text-[#172044] text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer hover:-translate-y-0.5"
-                >
-                  <Compass className="w-4 h-4 text-[#3048D8]" />
-                  <span>Explore Projects</span>
-                  <ArrowRight className="w-4 h-4 text-[#3048D8]" />
-                </button>
-              </div>
+          <div className="relative z-10 max-w-2xl space-y-2.5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-semibold text-blue-50">
+              <span>Student Dashboard</span>
             </div>
 
-            {/* Right Illustration + Floating Tech Badges */}
-            <div className="lg:col-span-5 relative flex items-center justify-center lg:justify-end">
-              <div className="relative w-full max-w-[300px] sm:max-w-[340px]">
-                <div className="rounded-2xl overflow-hidden bg-white/95 p-1.5 shadow-xl ring-1 ring-white/30">
-                  <div className="aspect-[16/9] rounded-xl overflow-hidden bg-white">
-                    <img
-                      src={heroStudentsImg}
-                      alt="Students collaborating on a laptop"
-                      className="w-full h-full object-cover object-[50%_28%]"
-                    />
-                  </div>
-                </div>
+            <h1 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-tight leading-tight">
+              Welcome back, {firstName}!
+            </h1>
 
-                {/* Floating Tech Elements */}
-                <motion.div
-                  animate={!shouldReduceMotion ? { y: [-4, 4, -4] } : undefined}
-                  transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="hidden sm:flex absolute -top-3 -left-3 w-9 h-9 rounded-xl bg-white text-[#3048D8] shadow-lg items-center justify-center"
-                >
-                  <Code2 className="w-4 h-4" />
-                </motion.div>
-                <motion.div
-                  animate={!shouldReduceMotion ? { y: [4, -4, 4] } : undefined}
-                  transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
-                  className="hidden sm:flex absolute -bottom-3 -left-2 w-9 h-9 rounded-xl bg-indigo-900/90 border border-white/25 text-sky-200 shadow-lg items-center justify-center"
-                >
-                  <Cpu className="w-4 h-4" />
-                </motion.div>
-                <motion.div
-                  animate={!shouldReduceMotion ? { y: [-3, 5, -3] } : undefined}
-                  transition={{ duration: 5.1, repeat: Infinity, ease: 'easeInOut' }}
-                  className="hidden sm:flex absolute -top-3 -right-2 w-9 h-9 rounded-xl bg-sky-300 text-[#172044] shadow-lg items-center justify-center"
-                >
-                  <Layers className="w-4 h-4" />
-                </motion.div>
+            {(student.course || student.college) && (
+              <div className="text-xs sm:text-[13px] font-medium text-blue-100/90">
+                {student.course}
+                {student.course && student.college ? ' · ' : ''}
+                {student.college}
               </div>
+            )}
+
+            <p className="text-sm text-blue-100/95 leading-relaxed">
+              Explore real-world business projects, collaborate with talented student squads, and build verified portfolio experience.
+            </p>
+
+            <div className="pt-1.5">
+              <button
+                type="button"
+                onClick={() => navigate('/projects')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-blue-50 text-[#172044] text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer hover:-translate-y-0.5"
+              >
+                <Compass className="w-4 h-4 text-[#3048D8]" />
+                <span>Explore Projects</span>
+                <ArrowRight className="w-4 h-4 text-[#3048D8]" />
+              </button>
             </div>
           </div>
         </div>

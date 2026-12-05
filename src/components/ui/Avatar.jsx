@@ -72,18 +72,18 @@ export const Avatar = ({
   const gradient = getGradientForName(name);
 
   return (
-    <div className={`relative inline-flex shrink-0 select-none ${className}`}>
+    <div className={`relative inline-flex shrink-0 select-none ${sizeClasses} ${rounded} ${className}`}>
       {resolvedSrc && !hasError ? (
         <img
           src={resolvedSrc}
           alt={alt || name}
           referrerPolicy="no-referrer"
           onError={() => setHasError(true)}
-          className={`${sizeClasses} ${rounded} object-cover border border-slate-200/80 shadow-2xs`}
+          className={`w-full h-full ${rounded} object-cover border border-slate-200/80 shadow-2xs`}
         />
       ) : (
         <div
-          className={`${sizeClasses} ${rounded} bg-gradient-to-tr ${gradient} font-bold flex items-center justify-center border border-white/20 shadow-2xs`}
+          className={`w-full h-full ${rounded} bg-gradient-to-tr ${gradient} font-bold flex items-center justify-center border border-white/20 shadow-2xs`}
           title={name}
         >
           {initials || <User className="w-1/2 h-1/2" />}
